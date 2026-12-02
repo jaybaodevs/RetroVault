@@ -159,5 +159,5 @@
 - [x] **Step 3: Review all browser imports and environment usage** to verify no service-role key, secret, or unauthenticated table query ships to the client.
 - [x] **Step 4: Run `npm run test -- --run`, `npm run lint`, and `npm run build`.** Expected: all checks pass with no type or lint errors.
 - [ ] **Step 5: Perform a manual two-user RLS smoke check** using two provisioned test accounts, confirming each sees only its own data; then repeat with the intended single account for category creation, duplicate URL handling, completion, rename, and deletion behavior.
-- [ ] **Step 6: Commit** with message `docs: add private vault setup guide`.
+- [x] **Step 6: Commit** with message `docs: add private vault setup guide`.
 

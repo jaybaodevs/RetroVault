@@ -1,0 +1,61 @@
+# Set up RetroVault
+
+RetroVault is a private, single-account library for links. It stores the URL, title, notes, categories, and queue completion state. It does not fetch page contents or create user accounts from the app.
+
+## 1. Create the Supabase project
+
+Create a Supabase project and keep the database password in a password manager. In the Supabase dashboard, open **SQL Editor**, paste the contents of [`supabase/migrations/202612030001_create_vault.sql`](../supabase/migrations/202612030001_create_vault.sql), and run it.
+
+The migration creates the tables, indexes, default-category function, and owner-only Row Level Security policies. Review the SQL output for errors before continuing.
+
+## 2. Provision the one account
+
+In **Authentication → Users**, create the email/password account you will use for the vault. Do not enable public sign-ups. RetroVault has no sign-up screen, and Supabase Auth is configured with sign-up disabled for local development.
+
+In **Authentication → URL Configuration**:
+
+- Set the Site URL to the app's origin, such as `http://localhost:5173/` during local development.
+- Add the exact local app URL to the redirect allow list. For a deployed app, add its exact HTTPS URL as well.
+- Keep password recovery enabled for the account's email provider.
+
+RetroVault returns password-reset links to the current app URL. If the app is served below a path, allow that full URL too.
+
+## 3. Configure local environment
+
+Copy `.env.example` to `.env.local`. From the Supabase dashboard's **Project Settings → API**, copy the Project URL and the **anon/public** key into the matching variables:
+
+```dotenv
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_ANON_KEY=your-project-anon-key
+```
+
+The browser uses the public anon key with the signed-in user's session. Never put a service-role key, database password, or secret key in a `VITE_` variable or commit it to Git. `.env.local` is ignored by Git.
+
+## 4. Run RetroVault
+
+Use Node.js 22.12 or later, then run:
+
+```sh
+npm install
+npm run dev
+```
+
+Open the local URL printed by Vite and sign in with the provisioned account. The first authenticated visit creates Watch Later, Read Later, GitHub Repos, and AI Skills. Add custom categories from **Add link → Create a category** or from **Manage categories**.
+
+Useful development commands:
+
+```sh
+npm run test -- --run
+npm run lint
+npm run build
+```
+
+The SQL policy tests are under `supabase/tests`. In an environment with the Supabase CLI and Docker available, run `supabase db reset` followed by `supabase test db` against a local development project before deploying schema changes.
+
+## Privacy checks
+
+- Use one provisioned account and keep sign-up disabled.
+- Do not share the anon key as a secret; access relies on authentication and the database RLS policies.
+- Never expose the service-role key in the browser.
+- Keep the app URL and redirect allow list limited to the URLs you use.
+- If you change the migration, run the SQL policy suite and confirm the account can read and change its own rows while another test account cannot access them.

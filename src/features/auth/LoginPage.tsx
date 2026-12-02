@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useAuth } from './useAuth';
 
 export function LoginPage() {
-  const { recoveryMode, signIn, resetPassword, updatePassword } = useAuth();
+  const { recoveryMode, authMessage, signIn, resetPassword, updatePassword } = useAuth();
   const [mode, setMode] = useState<'sign-in' | 'reset'>('sign-in');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -51,6 +51,7 @@ export function LoginPage() {
         <h1 id="auth-title">RetroVault</h1>
         <p className="welcome-copy">{title}</p>
         <form className="auth-form" onSubmit={submit}>
+          {authMessage ? <p className="form-error" role="alert">{authMessage}</p> : null}
           {recoveryMode ? (
             <>
               <label>

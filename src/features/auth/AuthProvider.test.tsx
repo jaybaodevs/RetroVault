@@ -22,6 +22,8 @@ vi.mock('../../lib/supabase', () => ({
   getSupabaseClient: () => ({ auth: authMock }),
 }));
 
+let emitAuthStateChange: ((event: string, session: Session | null) => void) | undefined;
+
 const signedInSession = {
   user: { id: 'user-1', email: 'owner@example.com' },
 } as unknown as Session;
@@ -34,6 +36,7 @@ function AuthControls() {
     <section>
       <span>{auth.loading ? 'loading' : auth.session?.user.email ?? 'signed out'}</span>
       <span>{auth.recoveryMode ? 'recovery mode' : 'normal mode'}</span>
+      {auth.authMessage ? <span role="status">{auth.authMessage}</span> : null}
       <span role="alert">{error}</span>
       <button
         type="button"
@@ -52,8 +55,9 @@ describe('AuthProvider', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     authMock.getSession.mockResolvedValue({ data: { session: signedInSession }, error: null });
-    authMock.onAuthStateChange.mockReturnValue({
-      data: { subscription: { unsubscribe: vi.fn() } },
+    authMock.onAuthStateChange.mockImplementation((callback: (event: string, session: Session | null) => void) => {
+      emitAuthStateChange = callback;
+      return { data: { subscription: { unsubscribe: vi.fn() } } };
     });
     authMock.signInWithPassword.mockResolvedValue({ error: null });
     authMock.resetPasswordForEmail.mockResolvedValue({ error: null });
@@ -67,6 +71,19 @@ describe('AuthProvider', () => {
     );
 
     expect(await screen.findByText('owner@example.com')).toBeInTheDocument();
+  });
+
+  it('surfaces a connection failure while restoring a session', async () => {
+    authMock.getSession.mockResolvedValue({ data: { session: null }, error: new Error('offline') });
+    render(<AuthProvider><AuthControls /></AuthProvider>);
+    expect(await screen.findByRole('status')).toHaveTextContent(/could not reconnect/i);
+  });
+
+  it('explains when an existing session ends unexpectedly', async () => {
+    render(<AuthProvider><AuthControls /></AuthProvider>);
+    expect(await screen.findByText('owner@example.com')).toBeInTheDocument();
+    emitAuthStateChange?.('SIGNED_OUT', null);
+    expect(await screen.findByRole('status')).toHaveTextContent(/your session ended/i);
   });
 
   it('uses password sign-in and surfaces authentication errors', async () => {
