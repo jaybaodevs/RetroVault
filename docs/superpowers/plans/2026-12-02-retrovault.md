@@ -38,7 +38,7 @@
 - `src/main.tsx`, `src/App.tsx`: React bootstrap and signed-in/signed-out app shell.
 - `src/lib/supabase.ts`: typed Supabase client configured only from public URL and anon key.
 - `src/lib/database.types.ts`: generated or maintained Supabase row and enum types.
-- `src/features/auth/AuthProvider.tsx`, `LoginPage.tsx`: session state, email/password sign-in, reset flow, and sign-out.
+- `src/features/auth/AuthProvider.tsx`, `authContext.ts`, `useAuth.ts`, `LoginPage.tsx`: session state, auth context, email/password sign-in, reset/update-password flow, and sign-out.
 - `src/features/categories/categoryService.ts`: category list/create/rename/delete, default initialization, queue-purpose checks.
 - `src/features/items/itemService.ts`, `url.ts`: saved-item and item/category operations, URL normalization, duplicate reuse.
 - `src/features/library/LibraryPage.tsx`, `CategoryNav.tsx`, `CategoryManager.tsx`, `ItemList.tsx`, `ItemForm.tsx`: search/browse shell, category navigation and management, item display and create/edit form.
@@ -80,10 +80,10 @@
 
 ## Task 3: Add Supabase client, authentication, and category service
 
-**Files:** Create `src/lib/supabase.ts`, `src/features/auth/AuthProvider.tsx`, `src/features/auth/LoginPage.tsx`, `src/features/categories/categoryService.ts`, and their tests. Modify `src/App.tsx`.
+**Files:** Create `src/lib/supabase.ts`, `src/features/auth/AuthProvider.tsx`, `src/features/auth/authContext.ts`, `src/features/auth/useAuth.ts`, `src/features/auth/LoginPage.tsx`, `src/features/categories/categoryService.ts`, and their tests. Modify `src/App.tsx`.
 
 **Interfaces:**
-- `AuthProvider` exposes `{ session: Session | null, loading: boolean, signIn(email: string, password: string): Promise<void>, resetPassword(email: string): Promise<void>, signOut(): Promise<void> }`.
+- `useAuth()` exposes `{ session: Session | null, loading: boolean, recoveryMode: boolean, signIn(email: string, password: string): Promise<void>, resetPassword(email: string): Promise<void>, updatePassword(password: string): Promise<void>, signOut(): Promise<void> }`.
 - `categoryService` exports `ensureDefaultCategories(): Promise<Category[]>`, `listCategories(): Promise<Category[]>`, `createCategory(name: string): Promise<Category>`, `renameCategory(id: string, name: string): Promise<Category>`, and `deleteCategory(id: string): Promise<void>`.
 - `Category` has `{ id: string; ownerId: string; name: string; purpose: CategoryPurpose | null; createdAt: string }`.
 
@@ -91,7 +91,7 @@
 - [ ] **Step 2: Run the focused auth tests** and confirm they fail before provider implementation.
 - [ ] **Step 3: Implement the typed Supabase client and `AuthProvider`.** Fail closed with a clear configuration message when either env value is missing. Do not expose a sign-up action.
 - [ ] **Step 4: Implement the email/password login and reset form** with labeled inputs, inline errors, loading state, and sign-out control.
-- [ ] **Step 5: Write category service tests** for default initialization, case-insensitive duplicate names, rename behavior, protected queue-category deletion, and custom-category deletion.
+- [ ] **Step 5: Write category service tests** for default initialization, case-insensitive duplicate names, name trimming, rename behavior, protected queue-category deletion, and custom-category deletion.
 - [ ] **Step 6: Implement the category service** using the RPC and authenticated Supabase client. Map database snake_case rows to the declared TypeScript type.
 - [ ] **Step 7: Run auth and category tests plus `npm run build`.** Expected: all focused tests pass and app builds.
 - [ ] **Step 8: Commit** with message `feat: add single-user auth and categories`.

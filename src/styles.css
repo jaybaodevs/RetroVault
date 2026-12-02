@@ -92,3 +92,69 @@ h1 {
   outline: 3px solid #f4f0e8;
   outline-offset: 3px;
 }
+
+.auth-form {
+  display: grid;
+  gap: 16px;
+}
+
+.auth-form label {
+  display: grid;
+  gap: 8px;
+  color: #e6e0d5;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.auth-form input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1px solid #44464c;
+  border-radius: 9px;
+  color: #f4f0e8;
+  background: #181a1e;
+}
+
+.auth-form input:focus-visible {
+  outline: 3px solid #d9a86e;
+  outline-offset: 2px;
+}
+
+.auth-form .primary-button {
+  margin-top: 4px;
+}
+
+.form-error,
+.form-message {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.form-error {
+  color: #ffb4a9;
+}
+
+.form-message {
+  color: #a8d7b2;
+}
+
+.text-button {
+  margin-top: 16px;
+  padding: 8px 0;
+  border: 0;
+  color: #d9a86e;
+  background: transparent;
+  font-weight: 650;
+}
+
+.text-button:hover {
+  color: #edc998;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.text-button:focus-visible {
+  outline: 2px solid #d9a86e;
+  outline-offset: 3px;
+}
