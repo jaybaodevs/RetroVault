@@ -44,7 +44,7 @@
 - `src/features/library/LibraryPage.tsx`, `CategoryNav.tsx`, `CategoryManager.tsx`, `ItemList.tsx`, `ItemForm.tsx`: search/browse shell, category navigation and management, item display and create/edit form.
 - `src/features/library/CompletionControl.tsx`: active/completed control for queue memberships.
 - `src/styles.css`: responsive layout, accessible contrast, and component styling.
-- `supabase/migrations/202612020001_create_vault.sql`: tables, constraints, default-category initializer, indexes, RLS policies, and grants.
+- `supabase/migrations/202612030001_create_vault.sql`: tables, constraints, default-category initializer, indexes, RLS policies, and grants. This timestamp was written manually because Windows Application Control blocks the installed Supabase CLI binary in this environment.
 - `docs/setup.md`: create the Supabase project, apply migration, provision the single account, and run the app locally.
 - `src/**/*.test.ts(x)`: focused tests for data rules and user flows.
 
@@ -63,7 +63,7 @@
 
 ## Task 2: Create Supabase schema and ownership policies
 
-**Files:** Create `supabase/migrations/202612020001_create_vault.sql`, `src/lib/database.types.ts`, and `supabase/tests/vault_rls.test.sql`.
+**Files:** Create `supabase/migrations/202612030001_create_vault.sql`, `src/lib/database.types.ts`, and separate pgTAP files `supabase/tests/categories_rls_test.sql`, `supabase/tests/saved_items_rls_test.sql`, and `supabase/tests/item_categories_rls_test.sql`.
 
 **Interfaces:**
 - Produces tables `categories`, `saved_items`, and `item_categories`, each with `owner_id uuid not null references auth.users(id)`. `item_categories` has `(saved_item_id, category_id)` as its primary key and its own `owner_id`.
