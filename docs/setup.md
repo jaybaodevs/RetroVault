@@ -12,6 +12,8 @@ The migration creates the tables, indexes, default-category function, and owner-
 
 In **Authentication → Users**, create the email/password account you will use for the vault. Do not enable public sign-ups. RetroVault has no sign-up screen, and Supabase Auth is configured with sign-up disabled for local development.
 
+For a hosted project, also disable new user sign-ups in the project's Supabase Auth settings. The local `supabase/config.toml` setting does not change the hosted project's setting.
+
 In **Authentication → URL Configuration**:
 
 - Set the Site URL to the app's origin, such as `http://localhost:5173/` during local development.
