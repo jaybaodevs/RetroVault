@@ -232,3 +232,16 @@ export async function deleteItem(id: string): Promise<void> {
   if (error) throw new Error(error.message);
   if (!data) throw new Error('Saved link could not be deleted.');
 }
+
+export async function setCategoryCompletion(
+  savedItemId: string,
+  categoryId: string,
+  completed: boolean,
+): Promise<void> {
+  const { error } = await getSupabaseClient()
+    .from('item_categories')
+    .update({ completed_at: completed ? new Date().toISOString() : null })
+    .eq('saved_item_id', savedItemId)
+    .eq('category_id', categoryId);
+  if (error) throw new Error(error.message);
+}

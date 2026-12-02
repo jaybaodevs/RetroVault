@@ -124,13 +124,13 @@
 - `ItemForm` accepts `{ categories: Category[]; initialItem?: SavedItemWithCategories; onSave(input: SaveItemInput | UpdateItemInput): Promise<void>; onCreateCategory(name: string): Promise<Category>; onCancel(): void }`.
 - `CategoryManager` accepts `{ categories: Category[]; onRename(id: string, name: string): Promise<void>; onDelete(id: string): Promise<void> }`; it does not render delete controls for categories with `watch_later` or `read_later` purpose.
 
-- [ ] **Step 1: Write form tests** for valid URL submission, hostname title fallback, category selection, inline category creation and immediate selection, invalid URL errors, and duplicate URL reuse without title/note overwrite.
-- [ ] **Step 2: Run the form tests** and confirm they fail before implementing the form.
-- [ ] **Step 3: Implement category navigation and `CategoryManager`** with All Items and the four defaults plus user categories. Support create, rename, and delete for user categories, with confirmation before deletion. On wide viewports use a side navigation; on narrow viewports use a collapsible category menu.
-- [ ] **Step 4: Implement add/edit form** with URL, optional title, optional notes, multi-category selection, and create-category-in-place. The new category is selected immediately.
-- [ ] **Step 5: Wire category creation, rename, deletion and item save/update to their services.** Delete a category without deleting its items; refresh All Items and category memberships after mutation.
-- [ ] **Step 6: Run form and library-shell tests plus `npm run build`.** Expected: all tests pass and the signed-in shell renders.
-- [ ] **Step 7: Commit** with message `feat: add category navigation and item capture`.
+- [x] **Step 1: Write form tests** for valid URL submission, hostname title fallback, category selection, inline category creation and immediate selection, invalid URL errors, and duplicate URL reuse without title/note overwrite.
+- [x] **Step 2: Run the form tests** and confirm they fail before implementing the form.
+- [x] **Step 3: Implement category navigation and `CategoryManager`** with All Items and the four defaults plus user categories. Support create, rename, and delete for user categories, with confirmation before deletion. On wide viewports use a side navigation; on narrow viewports use a collapsible category menu.
+- [x] **Step 4: Implement add/edit form** with URL, optional title, optional notes, multi-category selection, and create-category-in-place. The new category is selected immediately.
+- [x] **Step 5: Wire category creation, rename, deletion and item save/update to their services.** Delete a category without deleting its items; refresh All Items and category memberships after mutation.
+- [x] **Step 6: Run form and library-shell tests plus `npm run build`.** Expected: all tests pass and the signed-in shell renders.
+- [x] **Step 7: Commit** with message `feat: add category navigation and item capture`.
 
 ## Task 6: Build browsing, search, and completion views
 
@@ -141,23 +141,23 @@
 - `CompletionControl` accepts `{ completedAt: string | null; onToggle(): Promise<void> }` and renders only for Watch Later/Read Later memberships.
 - Queue views expose `active` and `completed` filters; completion is stored per membership and remains visible in the completed filter.
 
-- [ ] **Step 1: Write selector tests** for category filtering, combined search, case-insensitive matching, and empty queries.
-- [ ] **Step 2: Run selector tests** and confirm they fail before implementation.
-- [ ] **Step 3: Implement `filterItems`** and render results as compact responsive rows/cards with title, hostname, category labels, notes preview, and saved date.
-- [ ] **Step 4: Write completion tests** proving a membership can be completed/reopened independently and that completion controls appear only in queue categories.
-- [ ] **Step 5: Implement active/completed queue filters** and the one-action mark watched/read control. Reopening clears only that membership's completion timestamp.
-- [ ] **Step 6: Add edit/delete actions and empty states** for new vault, empty category, and no search results. Ensure deletion of the final category keeps an item visible in All Items.
-- [ ] **Step 7: Run library tests and `npm run build`.** Expected: all behavior tests pass and the responsive list compiles.
-- [ ] **Step 8: Commit** with message `feat: add search and queue tracking`.
+- [x] **Step 1: Write selector tests** for category filtering, combined search, case-insensitive matching, and empty queries.
+- [x] **Step 2: Run selector tests** and confirm they fail before implementation.
+- [x] **Step 3: Implement `filterItems`** and render results as compact responsive rows/cards with title, hostname, category labels, notes preview, and saved date.
+- [x] **Step 4: Write completion tests** proving a membership can be completed/reopened independently and that completion controls appear only in queue categories.
+- [x] **Step 5: Implement active/completed queue filters** and the one-action mark watched/read control. Reopening clears only that membership's completion timestamp.
+- [x] **Step 6: Add edit/delete actions and empty states** for new vault, empty category, and no search results. Ensure deletion of the final category keeps an item visible in All Items.
+- [x] **Step 7: Run library tests and `npm run build`.** Expected: all behavior tests pass and the responsive list compiles.
+- [x] **Step 8: Commit** with message `feat: add search and queue tracking`.
 
 ## Task 7: Complete privacy setup and user-facing setup guide
 
 **Files:** Create `docs/setup.md`; update `.env.example`, migration, app error states, and `src/styles.css` as needed.
 
-- [ ] **Step 1: Document setup** for creating a Supabase project, applying the SQL migration, creating the sole email/password account, configuring redirect URLs for password reset, copying URL/anon key into `.env.local`, and running `npm install` / `npm run dev`.
-- [ ] **Step 2: Add explicit signed-out, expired-session, network-error, and missing-configuration states.** No vault content should render before authentication resolves.
-- [ ] **Step 3: Review all browser imports and environment usage** to verify no service-role key, secret, or unauthenticated table query ships to the client.
-- [ ] **Step 4: Run `npm run test -- --run`, `npm run lint`, and `npm run build`.** Expected: all checks pass with no type or lint errors.
+- [x] **Step 1: Document setup** for creating a Supabase project, applying the SQL migration, creating the sole email/password account, configuring redirect URLs for password reset, copying URL/anon key into `.env.local`, and running `npm install` / `npm run dev`.
+- [x] **Step 2: Add explicit signed-out, expired-session, network-error, and missing-configuration states.** No vault content should render before authentication resolves.
+- [x] **Step 3: Review all browser imports and environment usage** to verify no service-role key, secret, or unauthenticated table query ships to the client.
+- [x] **Step 4: Run `npm run test -- --run`, `npm run lint`, and `npm run build`.** Expected: all checks pass with no type or lint errors.
 - [ ] **Step 5: Perform a manual two-user RLS smoke check** using two provisioned test accounts, confirming each sees only its own data; then repeat with the intended single account for category creation, duplicate URL handling, completion, rename, and deletion behavior.
 - [ ] **Step 6: Commit** with message `docs: add private vault setup guide`.
 

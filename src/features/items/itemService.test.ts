@@ -4,6 +4,7 @@ import {
   deleteItem,
   listItems,
   saveItem,
+  setCategoryCompletion,
   updateItem,
 } from './itemService';
 
@@ -263,5 +264,15 @@ describe('itemService', () => {
       notes: null,
       categoryIds: [],
     })).rejects.toBeInstanceOf(DuplicateUrlError);
+  });
+
+  it('clears completion on only the selected item/category membership', async () => {
+    queueResults('item_categories', result(null));
+
+    await setCategoryCompletion('item-1', 'cat-read', false);
+
+    expect(builders[0]?.update).toHaveBeenCalledWith({ completed_at: null });
+    expect(builders[0]?.eq).toHaveBeenCalledWith('saved_item_id', 'item-1');
+    expect(builders[0]?.eq).toHaveBeenCalledWith('category_id', 'cat-read');
   });
 });

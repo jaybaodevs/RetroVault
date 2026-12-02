@@ -1,10 +1,11 @@
 import { AuthProvider } from './features/auth/AuthProvider';
 import { useAuth } from './features/auth/useAuth';
 import { LoginPage } from './features/auth/LoginPage';
+import { LibraryPage } from './features/library/LibraryPage';
 import { supabaseConfigured } from './lib/supabase';
 
-function SignedInPlaceholder() {
-  const { loading, recoveryMode, session, signOut } = useAuth();
+function AuthenticatedApp() {
+  const { loading, recoveryMode, session } = useAuth();
 
   if (loading) {
     return <main className="app-shell"><p role="status">Checking your vault…</p></main>;
@@ -14,18 +15,7 @@ function SignedInPlaceholder() {
     return <LoginPage />;
   }
 
-  return (
-    <main className="app-shell">
-      <section className="welcome-card" aria-labelledby="app-title">
-        <p className="eyebrow">YOUR PRIVATE LIBRARY</p>
-        <h1 id="app-title">RetroVault</h1>
-        <p className="welcome-copy">Your private library is ready. The vault view is being prepared.</p>
-        <button className="text-button" onClick={() => void signOut()} type="button">
-          Sign out
-        </button>
-      </section>
-    </main>
-  );
+  return <LibraryPage />;
 }
 
 export function App() {
@@ -46,7 +36,7 @@ export function App() {
 
   return (
     <AuthProvider>
-      <SignedInPlaceholder />
+      <AuthenticatedApp />
     </AuthProvider>
   );
 }
