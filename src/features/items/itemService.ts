@@ -1,0 +1,234 @@
+import type { CategoryPurpose, Database } from '../../lib/database.types';
+import { getSupabaseClient } from '../../lib/supabase';
+import { listCategories, type Category } from '../categories/categoryService';
+import { normalizeUrl } from './url';
+
+type ItemRow = Database['public']['Tables']['saved_items']['Row'];
+type MembershipRow = Database['public']['Tables']['item_categories']['Row'];
+
+export type ItemCategory = {
+  categoryId: string;
+  categoryName: string;
+  categoryPurpose: CategoryPurpose | null;
+  completedAt: string | null;
+};
+
+export type SavedItem = {
+  id: string;
+  ownerId: string;
+  title: string;
+  url: string;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type SavedItemWithCategories = SavedItem & { categories: ItemCategory[] };
+
+export type SaveItemInput = {
+  url: string;
+  title?: string;
+  notes?: string | null;
+  categoryIds: string[];
+};
+
+export type UpdateItemInput = SaveItemInput;
+
+export class DuplicateUrlError extends Error {
+  constructor() {
+    super('That link is already saved. Open the existing item to edit it.');
+    this.name = 'DuplicateUrlError';
+  }
+}
+
+function mapItem(row: ItemRow): SavedItem {
+  return {
+    id: row.id,
+    ownerId: row.owner_id,
+    title: row.title,
+    url: row.url,
+    notes: row.notes,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function mapMemberships(
+  rows: MembershipRow[],
+  categories: Category[],
+): ItemCategory[] {
+  const byId = new Map(categories.map((category) => [category.id, category]));
+  return rows.flatMap((row) => {
+    const category = byId.get(row.category_id);
+    if (!category) return [];
+    return [{
+      categoryId: category.id,
+      categoryName: category.name,
+      categoryPurpose: category.purpose,
+      completedAt: row.completed_at,
+    }];
+  });
+}
+
+function titleFor(input: string | undefined, url: string): string {
+  const title = input?.trim();
+  return title || new URL(url).hostname;
+}
+
+function notesFor(notes: string | null | undefined): string | null {
+  return notes?.trim() || null;
+}
+
+function throwItemError(error: { code?: string; message: string }): never {
+  if (error.code === '23505') throw new DuplicateUrlError();
+  throw new Error(error.message);
+}
+
+async function getItemById(id: string): Promise<SavedItemWithCategories> {
+  const client = getSupabaseClient();
+  const [{ data: row, error: itemError }, { data: memberships, error: membershipError }, categories] = await Promise.all([
+    client.from('saved_items').select('*').eq('id', id).single(),
+    client.from('item_categories').select('*').eq('saved_item_id', id),
+    listCategories(),
+  ]);
+  if (itemError) throw new Error(itemError.message);
+  if (membershipError) throw new Error(membershipError.message);
+  return { ...mapItem(row), categories: mapMemberships(memberships, categories) };
+}
+
+export async function listItems(): Promise<SavedItemWithCategories[]> {
+  const client = getSupabaseClient();
+  const [{ data: rows, error: itemError }, { data: memberships, error: membershipError }, categories] = await Promise.all([
+    client.from('saved_items').select('*').order('updated_at', { ascending: false }),
+    client.from('item_categories').select('*'),
+    listCategories(),
+  ]);
+  if (itemError) throw new Error(itemError.message);
+  if (membershipError) throw new Error(membershipError.message);
+
+  const categoriesByItem = new Map<string, MembershipRow[]>();
+  for (const membership of memberships) {
+    const existing = categoriesByItem.get(membership.saved_item_id) ?? [];
+    existing.push(membership);
+    categoriesByItem.set(membership.saved_item_id, existing);
+  }
+  return rows.map((row) => ({
+    ...mapItem(row),
+    categories: mapMemberships(categoriesByItem.get(row.id) ?? [], categories),
+  }));
+}
+
+export async function saveItem(input: SaveItemInput): Promise<SavedItemWithCategories> {
+  const client = getSupabaseClient();
+  const { data: userData, error: userError } = await client.auth.getUser();
+  if (userError) throw new Error(userError.message);
+  if (!userData.user) throw new Error('Sign in before saving a link.');
+
+  const url = normalizeUrl(input.url);
+  const payload = {
+    owner_id: userData.user.id,
+    title: titleFor(input.title, url),
+    url,
+    url_normalized: url,
+    notes: notesFor(input.notes),
+  };
+  let itemId: string;
+  const { data: inserted, error: insertError } = await client
+    .from('saved_items')
+    .insert(payload)
+    .select('id')
+    .single();
+
+  if (insertError?.code === '23505') {
+    const { data: existing, error } = await client
+      .from('saved_items')
+      .select('id')
+      .eq('url_normalized', url)
+      .single();
+    if (error) throw new Error(error.message);
+    itemId = existing.id;
+  } else if (insertError) {
+    throwItemError(insertError);
+  } else {
+    itemId = inserted.id;
+  }
+
+  const categoryIds = [...new Set(input.categoryIds)];
+  if (categoryIds.length) {
+    const { error } = await client.from('item_categories').upsert(
+      categoryIds.map((categoryId) => ({
+        owner_id: userData.user.id,
+        saved_item_id: itemId,
+        category_id: categoryId,
+      })),
+      { onConflict: 'saved_item_id,category_id', ignoreDuplicates: true },
+    );
+    if (error) throw new Error(error.message);
+  }
+  return getItemById(itemId);
+}
+
+export async function updateItem(id: string, input: UpdateItemInput): Promise<SavedItemWithCategories> {
+  const client = getSupabaseClient();
+  const { data: current, error: currentError } = await client
+    .from('saved_items')
+    .select('id')
+    .eq('id', id)
+    .single();
+  if (currentError) throw new Error(currentError.message);
+  if (!current) throw new Error('Saved link not found.');
+
+  const { data: previous, error: previousError } = await client
+    .from('item_categories')
+    .select('*')
+    .eq('saved_item_id', id);
+  if (previousError) throw new Error(previousError.message);
+
+  const url = normalizeUrl(input.url);
+  const { error: updateError } = await client
+    .from('saved_items')
+    .update({
+      title: titleFor(input.title, url),
+      url,
+      url_normalized: url,
+      notes: notesFor(input.notes),
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', id);
+  if (updateError) throwItemError(updateError);
+
+  const nextIds = new Set(input.categoryIds);
+  const previousIds = new Set(previous.map((membership) => membership.category_id));
+  const removedIds = [...previousIds].filter((categoryId) => !nextIds.has(categoryId));
+  const addedIds = [...nextIds].filter((categoryId) => !previousIds.has(categoryId));
+
+  if (removedIds.length) {
+    const { error } = await client
+      .from('item_categories')
+      .delete()
+      .eq('saved_item_id', id)
+      .in('category_id', removedIds);
+    if (error) throw new Error(error.message);
+  }
+  if (addedIds.length) {
+    const { data: userData, error: userError } = await client.auth.getUser();
+    if (userError) throw new Error(userError.message);
+    if (!userData.user) throw new Error('Sign in before editing a saved link.');
+    const { error } = await client.from('item_categories').insert(
+      addedIds.map((categoryId) => ({ owner_id: userData.user.id, saved_item_id: id, category_id: categoryId })),
+    );
+    if (error) throw new Error(error.message);
+  }
+  return getItemById(id);
+}
+
+export async function deleteItem(id: string): Promise<void> {
+  const { data, error } = await getSupabaseClient()
+    .from('saved_items')
+    .delete()
+    .eq('id', id)
+    .select('id')
+    .single();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error('Saved link could not be deleted.');
+}

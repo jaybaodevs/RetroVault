@@ -107,13 +107,13 @@
 - `SaveItemInput` has `{ url: string; title?: string; notes?: string; categoryIds: string[] }`. Blank title falls back to the normalized URL hostname. `SavedItemWithCategories` includes category memberships and their nullable `completedAt` values.
 - `UpdateItemInput` has `{ url: string; title: string; notes: string | null; categoryIds: string[] }`. If an edit changes an item's URL to one already owned by another saved item, reject the edit with a duplicate-URL error; do not merge two existing records implicitly.
 
-- [ ] **Step 1: Write `normalizeUrl` tests** for whitespace, host case, default ports, preserved query/fragment, missing schemes, malformed URLs, and rejected non-http schemes.
-- [ ] **Step 2: Run the URL tests** and confirm they fail before implementation.
-- [ ] **Step 3: Implement `normalizeUrl`** with the native `URL` API and the exact normalization rules above.
-- [ ] **Step 4: Write service tests** for create/list/update/delete, blank-title fallback, owner-scoped category assignment, and duplicate normalized URLs preserving original title/notes while adding the selected category.
-- [ ] **Step 5: Implement item operations.** On create-time duplicate URL conflict, fetch the existing owner's item and upsert requested category memberships; do not overwrite its title or notes or clear existing completion timestamps. On update-time conflict with another item, return a typed duplicate-URL error. Let the database enforce RLS and uniqueness.
-- [ ] **Step 6: Run the focused item and URL tests.** Expected: all assertions pass, including that a URL with a meaningful fragment remains distinct when the fragment differs.
-- [ ] **Step 7: Commit** with message `feat: add saved link service`.
+- [x] **Step 1: Write `normalizeUrl` tests** for whitespace, host case, default ports, preserved query/fragment, missing schemes, malformed URLs, and rejected non-http schemes.
+- [x] **Step 2: Run the URL tests** and confirm they fail before implementation.
+- [x] **Step 3: Implement `normalizeUrl`** with the native `URL` API and the exact normalization rules above.
+- [x] **Step 4: Write service tests** for create/list/update/delete, blank-title fallback, owner-scoped category assignment, and duplicate normalized URLs preserving original title/notes while adding the selected category.
+- [x] **Step 5: Implement item operations.** On create-time duplicate URL conflict, fetch the existing owner's item and upsert requested category memberships; do not overwrite its title or notes or clear existing completion timestamps. On update-time conflict with another item, return a typed duplicate-URL error. Let the database enforce RLS and uniqueness.
+- [x] **Step 6: Run the focused item and URL tests.** Expected: all assertions pass, including that a URL with a meaningful fragment remains distinct when the fragment differs.
+- [x] **Step 7: Commit** with message `feat: add saved link service`.
 
 ## Task 5: Build category navigation and add/edit flows
 
