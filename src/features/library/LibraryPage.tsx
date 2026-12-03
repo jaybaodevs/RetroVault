@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../auth/useAuth';
 import { useRetroAlert } from '../retro-alert/RetroAlertProvider';
 import { useTheme } from '../theme/ThemeProvider';
@@ -46,12 +46,35 @@ export function LibraryPage() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
+  const searchModifier = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform) ? '⌘' : 'Ctrl';
+
+  useEffect(() => {
+    function focusSearch(event: KeyboardEvent) {
+      const target = event.target;
+      const isEditing = target instanceof HTMLElement && (
+        target.isContentEditable || target.matches('input, textarea, select, [contenteditable="true"]')
+      );
+      if ((!event.ctrlKey && !event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k' || isEditing) return;
+      const searchInput = searchRef.current;
+      if (!searchInput) return;
+      event.preventDefault();
+      searchInput.focus();
+    }
+
+    window.addEventListener('keydown', focusSearch);
+    return () => window.removeEventListener('keydown', focusSearch);
+  }, []);
 
   async function handleSignOut() {
     const confirmed = await confirm({ id: 'confirm-sign-out', variant: 'warning', title: 'Lock your vault?', message: 'You will need to sign in again to open your private library.', confirmLabel: 'Sign out', cancelLabel: 'Stay' });
     if (!confirmed) return;
-    try { await signOut(); }
-    catch { notify({ id: 'sign-out-error', variant: 'error', title: 'Could not sign out', message: 'Your session is still active. Try signing out again.', autoDismissMs: 0 }); }
+    try {
+      await signOut();
+      notify({ id: 'sign-out-success', variant: 'success', title: 'Vault locked', message: 'You have been signed out securely.', autoDismissMs: 2600 });
+    } catch {
+      notify({ id: 'sign-out-error', variant: 'error', title: 'Could not sign out', message: 'Your session is still active. Try signing out again.', autoDismissMs: 0 });
+    }
   }
 
   async function refresh() {
@@ -251,15 +274,23 @@ export function LibraryPage() {
           <span className="brand-name">RetroVault</span><span className="brand-subtitle">YOUR PRIVATE LIBRARY</span>
         </a>
         <CategoryNav categories={categories} tags={tags} categoryCounts={categoryCounts} tagCounts={tagCounts} favoriteCount={activeItems.filter((item) => item.isFavorite).length} archivedCount={items.length - activeItems.length} destination={destination} onSelect={selectDestination} onCreateCategory={async (name) => { await addCategory(name); }} onCreateTag={addTag} onManage={() => setShowManager(true)} />
-        <div className="sidebar-footer"><button className="theme-sidebar-toggle" onClick={toggleTheme} type="button" aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}>{theme === 'light' ? '☾ Dark appearance' : '☀ Light appearance'}</button><span className="privacy-mark">Private library</span><button className="signout-link" onClick={() => void handleSignOut()} type="button">Sign out</button></div>
+        <div className="sidebar-footer"><span className="privacy-mark">Private library</span></div>
         <div className="sidebar-checkerboard" aria-hidden="true" />
       </aside>
       {mobileNavOpen ? <button aria-label="Close navigation" className="mobile-nav-scrim" onClick={() => setMobileNavOpen(false)} type="button" /> : null}
       <section className="library-main" id="library">
         <header className="library-topbar">
-          <button className="mobile-menu-button" aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen((open) => !open)} type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" /></svg><span>Browse</span></button>
-          <label className="search-box"><svg className="search-symbol" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.7" /><path d="m16 16 5 5" /></svg><span className="visually-hidden">Search your library</span><input autoComplete="off" name="search" placeholder="Search titles, links, notes, collections, tags…" type="search" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
-          <button className="primary-button add-button" onClick={() => setShowForm(true)} type="button"><span aria-hidden="true">+</span> Add resource</button>
+          <div className="topbar-search-group">
+            <button className="mobile-menu-button" aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen((open) => !open)} type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" /></svg><span>Browse</span></button>
+            <label className="search-box"><svg className="search-symbol" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.7" /><path d="m16 16 5 5" /></svg><span className="visually-hidden">Search your library</span><input ref={searchRef} autoComplete="off" name="search" placeholder="Search titles, links, notes, collections, tags…" type="search" value={query} onChange={(event) => setQuery(event.target.value)} /><span className="search-shortcut" aria-hidden="true"><kbd>{searchModifier}</kbd><span>+</span><kbd>K</kbd></span></label>
+          </div>
+          <div className="topbar-actions">
+            <button className="primary-button add-button" title="Add resource" onClick={() => setShowForm(true)} type="button"><span aria-hidden="true">+</span> Add resource</button>
+            <button className="topbar-icon-button" aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`} data-tooltip={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`} onClick={toggleTheme} type="button">
+              {theme === 'light' ? <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20.1 15.4A8.2 8.2 0 0 1 8.6 3.9 8.6 8.6 0 1 0 20.1 15.4Z" /></svg> : <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>}
+            </button>
+            <button className="topbar-signout-button" aria-label="Sign out" data-tooltip="Sign out" onClick={() => void handleSignOut()} type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 17l5-5-5-5m5 5H3" /><path d="M12 3h8v18h-8" /></svg><span>Sign out</span></button>
+          </div>
         </header>
 
         <div className="library-content" id="library-content" tabIndex={-1}>

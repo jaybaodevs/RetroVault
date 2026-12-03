@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LibraryPage } from './LibraryPage';
 import { RetroAlertProvider } from '../retro-alert/RetroAlertProvider';
@@ -37,6 +37,7 @@ describe('LibraryPage', () => {
   function renderLibrary() { return render(<ThemeProvider><RetroAlertProvider><LibraryPage /></RetroAlertProvider></ThemeProvider>); }
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.clear();
     service.ensureDefaultCategories.mockResolvedValue([watch, recipes]);
     service.listCategories.mockResolvedValue([recipes, watch]);
     service.listItems.mockResolvedValue([item]);
@@ -62,6 +63,52 @@ describe('LibraryPage', () => {
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search your library' }), { target: { value: 'noodles' } });
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Weeknight soup' })).not.toBeInTheDocument());
     expect(screen.getByRole('heading', { name: 'No links found' })).toBeInTheDocument();
+  });
+
+  it('groups search and actions in the top bar and keeps sidebar controls unique', async () => {
+    renderLibrary();
+    await screen.findByRole('heading', { name: 'Your library at a glance' });
+    const topbar = document.querySelector<HTMLElement>('.library-topbar')!;
+    const sidebar = document.querySelector<HTMLElement>('.library-sidebar')!;
+
+    expect(within(topbar).getByRole('searchbox', { name: 'Search your library' })).toBeInTheDocument();
+    expect(within(topbar).getByRole('button', { name: 'Add resource' })).toBeInTheDocument();
+    expect(within(topbar).getByRole('button', { name: 'Switch to dark mode' })).toBeInTheDocument();
+    expect(within(topbar).getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
+    expect(topbar.querySelector('.search-shortcut')).toHaveTextContent(/^(Ctrl|⌘)\+K$/);
+    expect(sidebar.querySelector('.theme-sidebar-toggle')).not.toBeInTheDocument();
+    expect(sidebar.querySelector('.signout-link')).not.toBeInTheDocument();
+    expect(sidebar).toHaveTextContent('Private library');
+
+    fireEvent.click(within(topbar).getByRole('button', { name: 'Add resource' }));
+    expect(await screen.findByRole('dialog', { name: 'Save a link' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['Ctrl+K', { ctrlKey: true }],
+    ['Cmd+K', { metaKey: true }],
+  ])('focuses global search for %s outside editable controls', async (_shortcut, modifiers) => {
+    renderLibrary();
+    const search = await screen.findByRole('searchbox', { name: 'Search your library' });
+    fireEvent.keyDown(window, { key: 'k', ...modifiers });
+    expect(search).toHaveFocus();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add resource' }));
+    const url = await screen.findByLabelText('Link *');
+    url.focus();
+    fireEvent.keyDown(url, { key: 'k', ctrlKey: true });
+    expect(url).toHaveFocus();
+  });
+
+  it('toggles and persists the theme from the top bar', async () => {
+    renderLibrary();
+    await screen.findByRole('heading', { name: 'Your library at a glance' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to dark mode' }));
+
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+    expect(window.localStorage.getItem('retrovault-theme')).toBe('dark');
+    expect(screen.getByRole('button', { name: 'Switch to light mode' })).toBeInTheDocument();
   });
 
   it('pins a category from Collections and keeps it in the full list and sidebar', async () => {
@@ -122,5 +169,23 @@ describe('LibraryPage', () => {
     fireEvent.click(document.querySelector('.retro-alert .primary-button')!);
     expect(await screen.findByRole('heading', { name: 'Could not sign out' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Your library at a glance' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Vault locked' })).not.toBeInTheDocument();
+  });
+
+  it('shows Vault locked feedback only after sign-out succeeds', async () => {
+    let finishSignOut!: () => void;
+    signOut.mockImplementationOnce(() => new Promise<void>((resolve) => { finishSignOut = resolve; }));
+    renderLibrary();
+    await screen.findByRole('heading', { name: 'Your library at a glance' });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Stay' }));
+    expect(screen.queryByRole('heading', { name: 'Vault locked' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    fireEvent.click(document.querySelector('.retro-alert .primary-button')!);
+    await waitFor(() => expect(signOut).toHaveBeenCalledOnce());
+    expect(screen.queryByRole('heading', { name: 'Vault locked' })).not.toBeInTheDocument();
+    finishSignOut();
+    expect(await screen.findByRole('heading', { name: 'Vault locked' })).toBeInTheDocument();
   });
 });
