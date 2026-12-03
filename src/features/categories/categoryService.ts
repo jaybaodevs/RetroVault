@@ -57,7 +57,7 @@ export async function listCategories(): Promise<Category[]> {
   return data.map(mapCategory);
 }
 
-export async function createCategory(name: string): Promise<Category> {
+export async function createCategory(name: string, isPinned = false): Promise<Category> {
   const normalizedName = normalizeName(name);
   const client = getSupabaseClient();
   const { data: userData, error: userError } = await client.auth.getUser();
@@ -66,7 +66,7 @@ export async function createCategory(name: string): Promise<Category> {
 
   const { data, error } = await client
     .from('categories')
-    .insert({ owner_id: userData.user.id, name: normalizedName, purpose: null, is_pinned: false })
+    .insert({ owner_id: userData.user.id, name: normalizedName, purpose: null, is_pinned: isPinned })
     .select('*')
     .single();
 

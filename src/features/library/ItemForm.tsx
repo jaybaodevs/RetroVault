@@ -5,21 +5,23 @@ import type { Tag } from '../tags/tagService';
 
 type ItemFormProps = {
   categories: Category[];
+  canPinNewCategory?: boolean;
   tags?: Tag[];
   initialItem?: SavedItemWithCategories;
   onSave(input: SaveItemInput): Promise<void>;
-  onCreateCategory(name: string): Promise<Category>;
+  onCreateCategory(name: string, isPinned?: boolean): Promise<Category>;
   onCreateTag?(name: string): Promise<Tag>;
   onCancel(): void;
 };
 
-export function ItemForm({ categories, tags = [], initialItem, onSave, onCreateCategory, onCreateTag, onCancel }: ItemFormProps) {
+export function ItemForm({ categories, canPinNewCategory = true, tags = [], initialItem, onSave, onCreateCategory, onCreateTag, onCancel }: ItemFormProps) {
   const [url, setUrl] = useState(initialItem?.url ?? '');
   const [title, setTitle] = useState(initialItem?.title ?? '');
   const [notes, setNotes] = useState(initialItem?.notes ?? '');
   const [categoryIds, setCategoryIds] = useState<string[]>(initialItem?.categories.map((category) => category.categoryId) ?? []);
   const [tagIds, setTagIds] = useState<string[]>(initialItem?.tags?.map((tag) => tag.id) ?? []);
   const [newCategory, setNewCategory] = useState('');
+  const [pinNewCategory, setPinNewCategory] = useState(false);
   const [newTag, setNewTag] = useState('');
   const [showCategoryCreator, setShowCategoryCreator] = useState(false);
   const [showTagCreator, setShowTagCreator] = useState(false);
@@ -37,9 +39,10 @@ export function ItemForm({ categories, tags = [], initialItem, onSave, onCreateC
   async function createCategory() {
     setError('');
     try {
-      const category = await onCreateCategory(newCategory);
+      const category = pinNewCategory ? await onCreateCategory(newCategory, true) : await onCreateCategory(newCategory);
       setCategoryIds((current) => [...new Set([...current, category.id])]);
       setNewCategory('');
+      setPinNewCategory(false);
       setShowCategoryCreator(false);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Category could not be created.');
@@ -94,11 +97,15 @@ export function ItemForm({ categories, tags = [], initialItem, onSave, onCreateC
             </label>
           )) : <p className="muted-copy">No categories yet. Add one below.</p>}
           {showCategoryCreator ? (
-            <div className="create-category-row">
-              <label className="visually-hidden" htmlFor="new-category">New category name</label>
-              <input id="new-category" name="new-category" autoFocus autoComplete="off" maxLength={60} placeholder="e.g. Recipes…" value={newCategory} onChange={(event) => setNewCategory(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void createCategory(); } }} />
-              <button className="small-button" disabled={!newCategory.trim()} onClick={() => void createCategory()} type="button">Add</button>
-            </div>
+            <>
+              <div className="create-category-row">
+                <label className="visually-hidden" htmlFor="new-category">New category name</label>
+                <input id="new-category" name="new-category" autoFocus autoComplete="off" maxLength={60} placeholder="e.g. Recipes…" value={newCategory} onChange={(event) => setNewCategory(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void createCategory(); } }} />
+                <button className="small-button" disabled={!newCategory.trim()} onClick={() => void createCategory()} type="button">Add</button>
+              </div>
+              <label className={`pin-new-category${!canPinNewCategory ? ' is-disabled' : ''}`}><input checked={pinNewCategory} disabled={!canPinNewCategory || busy} onChange={(event) => setPinNewCategory(event.target.checked)} type="checkbox" /><span>Pin in sidebar</span></label>
+              {!canPinNewCategory ? <span className="pin-capacity-note">Sidebar full (5/5)</span> : null}
+            </>
           ) : (
             <button className="add-category-link" onClick={() => setShowCategoryCreator(true)} type="button">+ Create a category</button>
           )}

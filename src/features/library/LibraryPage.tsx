@@ -160,8 +160,11 @@ export function LibraryPage() {
     setEditingItem(null);
   }
 
-  async function addCategory(name: string) {
-    const category = await createCategory(name);
+  async function addCategory(name: string, isPinned = false) {
+    if (isPinned && pinnedCategoryCount >= MAX_PINNED_CATEGORIES) {
+      throw new Error('Unpin a collection before pinning another.');
+    }
+    const category = await createCategory(name, isPinned);
     setCategories((current) => [...current, category].sort((a, b) => a.name.localeCompare(b.name)));
     return category;
   }
@@ -273,7 +276,7 @@ export function LibraryPage() {
           <svg aria-hidden="true" viewBox="0 0 64 64"><path d="M7 18h19l6 6h25v29H7z" /><path d="M14 12h19l5 6h20v29" /></svg>
           <span className="brand-name">RetroVault</span><span className="brand-subtitle">YOUR PRIVATE LIBRARY</span>
         </a>
-        <CategoryNav categories={categories} tags={tags} categoryCounts={categoryCounts} tagCounts={tagCounts} favoriteCount={activeItems.filter((item) => item.isFavorite).length} archivedCount={items.length - activeItems.length} destination={destination} onSelect={selectDestination} onCreateCategory={async (name) => { await addCategory(name); }} onCreateTag={addTag} onManage={() => setShowManager(true)} />
+        <CategoryNav categories={categories} tags={tags} categoryCounts={categoryCounts} tagCounts={tagCounts} favoriteCount={activeItems.filter((item) => item.isFavorite).length} archivedCount={items.length - activeItems.length} canPinNewCategory={pinnedCategoryCount < MAX_PINNED_CATEGORIES} destination={destination} onSelect={selectDestination} onCreateCategory={addCategory} onCreateTag={addTag} onManage={() => setShowManager(true)} />
         <div className="sidebar-footer"><span className="privacy-mark">Private library</span></div>
         <div className="sidebar-checkerboard" aria-hidden="true" />
       </aside>
@@ -319,7 +322,7 @@ export function LibraryPage() {
         </div>
       </section>
 
-      {showForm ? <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeForm(); }}><div className="modal-card" role="dialog" aria-modal="true" aria-labelledby="item-form-title"><ItemForm categories={categories} tags={tags} initialItem={editingItem ?? undefined} onSave={save} onCreateCategory={addCategory} onCreateTag={addTag} onCancel={closeForm} /></div></div> : null}
+      {showForm ? <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeForm(); }}><div className="modal-card" role="dialog" aria-modal="true" aria-labelledby="item-form-title"><ItemForm categories={categories} canPinNewCategory={pinnedCategoryCount < MAX_PINNED_CATEGORIES} tags={tags} initialItem={editingItem ?? undefined} onSave={save} onCreateCategory={addCategory} onCreateTag={addTag} onCancel={closeForm} /></div></div> : null}
       {showManager ? <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowManager(false); }}><div className="modal-card" role="dialog" aria-modal="true" aria-label="Manage collections"><CategoryManager categories={categories} onRename={changeCategoryName} onDelete={removeCategory} onClose={() => setShowManager(false)} /></div></div> : null}
     </main>
   );
