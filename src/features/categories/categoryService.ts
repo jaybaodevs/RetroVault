@@ -8,6 +8,7 @@ export type Category = {
   ownerId: string;
   name: string;
   purpose: CategoryPurpose | null;
+  isPinned: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -18,6 +19,7 @@ function mapCategory(row: CategoryRow): Category {
     ownerId: row.owner_id,
     name: row.name,
     purpose: row.purpose,
+    isPinned: row.is_pinned,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -62,7 +64,7 @@ export async function createCategory(name: string): Promise<Category> {
 
   const { data, error } = await client
     .from('categories')
-    .insert({ owner_id: userData.user.id, name: normalizedName, purpose: null })
+    .insert({ owner_id: userData.user.id, name: normalizedName, purpose: null, is_pinned: false })
     .select('*')
     .single();
 
@@ -79,6 +81,18 @@ export async function renameCategory(id: string, name: string): Promise<Category
     .single();
 
   if (error) throwCategoryError(error);
+  return mapCategory(data);
+}
+
+export async function setCategoryPinned(id: string, isPinned: boolean): Promise<Category> {
+  const { data, error } = await getSupabaseClient()
+    .from('categories')
+    .update({ is_pinned: isPinned })
+    .eq('id', id)
+    .select('*')
+    .single();
+
+  if (error) throw new Error(error.message);
   return mapCategory(data);
 }
 

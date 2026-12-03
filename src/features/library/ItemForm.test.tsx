@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { ItemForm } from './ItemForm';
 
 const categories = [
-  { id: 'watch', name: 'Watch Later', purpose: 'watch_later' as const, ownerId: 'owner', createdAt: '', updatedAt: '' },
-  { id: 'recipes', name: 'Recipes', purpose: null, ownerId: 'owner', createdAt: '', updatedAt: '' },
+  { id: 'watch', name: 'Watch Later', purpose: 'watch_later' as const, isPinned: false, ownerId: 'owner', createdAt: '', updatedAt: '' },
+  { id: 'recipes', name: 'Recipes', purpose: null, isPinned: false, ownerId: 'owner', createdAt: '', updatedAt: '' },
 ];
 
 describe('ItemForm', () => {
@@ -14,7 +14,7 @@ describe('ItemForm', () => {
     fireEvent.change(screen.getByLabelText('Link *'), { target: { value: 'https://recipes.example/pie' } });
     fireEvent.click(screen.getByLabelText('Recipes'));
     fireEvent.click(screen.getByRole('button', { name: 'Save link' }));
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith({ url: 'https://recipes.example/pie', title: '', notes: '', categoryIds: ['recipes'] }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith({ url: 'https://recipes.example/pie', title: '', notes: '', categoryIds: ['recipes'], tagIds: [] }));
   });
 
   it('creates a category in place and selects it immediately', async () => {

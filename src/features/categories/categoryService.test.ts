@@ -4,6 +4,7 @@ import {
   deleteCategory,
   ensureDefaultCategories,
   renameCategory,
+  setCategoryPinned,
 } from './categoryService';
 
 const { supabaseMock } = vi.hoisted(() => ({
@@ -25,6 +26,7 @@ const categoryRow = {
   owner_id: 'user-1',
   name: 'Recipes',
   purpose: null,
+  is_pinned: false,
   created_at: '2026-12-03T00:00:00.000Z',
   updated_at: '2026-12-03T00:00:00.000Z',
 };
@@ -67,8 +69,9 @@ describe('categoryService', () => {
       owner_id: 'user-1',
       name: 'Recipes',
       purpose: null,
+      is_pinned: false,
     });
-    expect(category.name).toBe('Recipes');
+    expect(category).toMatchObject({ name: 'Recipes', isPinned: false });
   });
 
   it('reports an existing category name as a conflict', async () => {
@@ -97,6 +100,24 @@ describe('categoryService', () => {
 
     expect(update).toHaveBeenCalledWith({ name: 'Food' });
     expect(category.name).toBe('Food');
+  });
+
+  it.each([true, false])('updates the owner category pinned state to %s', async (isPinned) => {
+    const single = vi.fn().mockResolvedValue({
+      data: { ...categoryRow, is_pinned: isPinned },
+      error: null,
+    });
+    const select = vi.fn().mockReturnValue({ single });
+    const eq = vi.fn().mockReturnValue({ select });
+    const update = vi.fn().mockReturnValue({ eq });
+    supabaseMock.from.mockReturnValue({ update });
+
+    const category = await setCategoryPinned('category-1', isPinned);
+
+    expect(supabaseMock.from).toHaveBeenCalledWith('categories');
+    expect(update).toHaveBeenCalledWith({ is_pinned: isPinned });
+    expect(eq).toHaveBeenCalledWith('id', 'category-1');
+    expect(category).toMatchObject({ id: 'category-1', isPinned });
   });
 
   it('prevents deleting a queue category', async () => {

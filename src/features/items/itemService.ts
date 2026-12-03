@@ -1,10 +1,12 @@
 import type { CategoryPurpose, Database } from '../../lib/database.types';
 import { getSupabaseClient } from '../../lib/supabase';
 import { listCategories, type Category } from '../categories/categoryService';
+import { listTags, type Tag } from '../tags/tagService';
 import { normalizeUrl } from './url';
 
 type ItemRow = Database['public']['Tables']['saved_items']['Row'];
 type MembershipRow = Database['public']['Tables']['item_categories']['Row'];
+type ItemTagRow = Database['public']['Tables']['item_tags']['Row'];
 
 export type ItemCategory = {
   categoryId: string;
@@ -19,17 +21,20 @@ export type SavedItem = {
   title: string;
   url: string;
   notes: string | null;
+  isFavorite?: boolean;
+  archivedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 };
 
-export type SavedItemWithCategories = SavedItem & { categories: ItemCategory[] };
+export type SavedItemWithCategories = SavedItem & { categories: ItemCategory[]; tags?: Tag[] };
 
 export type SaveItemInput = {
   url: string;
   title?: string;
   notes?: string | null;
   categoryIds: string[];
+  tagIds?: string[];
 };
 
 export type UpdateItemInput = SaveItemInput;
@@ -48,9 +53,24 @@ function mapItem(row: ItemRow): SavedItem {
     title: row.title,
     url: row.url,
     notes: row.notes,
+    isFavorite: row.is_favorite,
+    archivedAt: row.archived_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+}
+
+function mapItemTags(rows: ItemTagRow[], tags: Tag[]): Map<string, Tag[]> {
+  const byId = new Map(tags.map((tag) => [tag.id, tag]));
+  const tagsByItem = new Map<string, Tag[]>();
+  for (const row of rows) {
+    const tag = byId.get(row.tag_id);
+    if (!tag) continue;
+    const current = tagsByItem.get(row.saved_item_id) ?? [];
+    current.push(tag);
+    tagsByItem.set(row.saved_item_id, current);
+  }
+  return tagsByItem;
 }
 
 function mapMemberships(
@@ -86,25 +106,32 @@ function throwItemError(error: { code?: string; message: string }): never {
 
 async function getItemById(id: string): Promise<SavedItemWithCategories> {
   const client = getSupabaseClient();
-  const [{ data: row, error: itemError }, { data: memberships, error: membershipError }, categories] = await Promise.all([
+  const [{ data: row, error: itemError }, { data: memberships, error: membershipError }, { data: tagLinks, error: tagError }, categories, tags] = await Promise.all([
     client.from('saved_items').select('*').eq('id', id).single(),
     client.from('item_categories').select('*').eq('saved_item_id', id),
+    client.from('item_tags').select('*').eq('saved_item_id', id),
     listCategories(),
+    listTags(),
   ]);
   if (itemError) throw new Error(itemError.message);
   if (membershipError) throw new Error(membershipError.message);
-  return { ...mapItem(row), categories: mapMemberships(memberships, categories) };
+  if (tagError) throw new Error(tagError.message);
+  const tagsByItem = mapItemTags(tagLinks, tags);
+  return { ...mapItem(row), categories: mapMemberships(memberships, categories), tags: tagsByItem.get(id) ?? [] };
 }
 
 export async function listItems(): Promise<SavedItemWithCategories[]> {
   const client = getSupabaseClient();
-  const [{ data: rows, error: itemError }, { data: memberships, error: membershipError }, categories] = await Promise.all([
+  const [{ data: rows, error: itemError }, { data: memberships, error: membershipError }, { data: tagLinks, error: tagError }, categories, tags] = await Promise.all([
     client.from('saved_items').select('*').order('updated_at', { ascending: false }),
     client.from('item_categories').select('*'),
+    client.from('item_tags').select('*'),
     listCategories(),
+    listTags(),
   ]);
   if (itemError) throw new Error(itemError.message);
   if (membershipError) throw new Error(membershipError.message);
+  if (tagError) throw new Error(tagError.message);
 
   const categoriesByItem = new Map<string, MembershipRow[]>();
   for (const membership of memberships) {
@@ -112,9 +139,11 @@ export async function listItems(): Promise<SavedItemWithCategories[]> {
     existing.push(membership);
     categoriesByItem.set(membership.saved_item_id, existing);
   }
+  const tagsByItem = mapItemTags(tagLinks, tags);
   return rows.map((row) => ({
     ...mapItem(row),
     categories: mapMemberships(categoriesByItem.get(row.id) ?? [], categories),
+    tags: tagsByItem.get(row.id) ?? [],
   }));
 }
 
@@ -165,6 +194,14 @@ export async function saveItem(input: SaveItemInput): Promise<SavedItemWithCateg
     );
     if (error) throw new Error(error.message);
   }
+  const tagIds = [...new Set(input.tagIds ?? [])];
+  if (tagIds.length) {
+    const { error } = await client.from('item_tags').upsert(
+      tagIds.map((tagId) => ({ owner_id: userData.user.id, saved_item_id: itemId, tag_id: tagId })),
+      { onConflict: 'saved_item_id,tag_id', ignoreDuplicates: true },
+    );
+    if (error) throw new Error(error.message);
+  }
   return getItemById(itemId);
 }
 
@@ -178,11 +215,12 @@ export async function updateItem(id: string, input: UpdateItemInput): Promise<Sa
   if (currentError) throw new Error(currentError.message);
   if (!current) throw new Error('Saved link not found.');
 
-  const { data: previous, error: previousError } = await client
-    .from('item_categories')
-    .select('*')
-    .eq('saved_item_id', id);
+  const [{ data: previous, error: previousError }, { data: previousTags, error: previousTagsError }] = await Promise.all([
+    client.from('item_categories').select('*').eq('saved_item_id', id),
+    client.from('item_tags').select('*').eq('saved_item_id', id),
+  ]);
   if (previousError) throw new Error(previousError.message);
+  if (previousTagsError) throw new Error(previousTagsError.message);
 
   const url = normalizeUrl(input.url);
   const { error: updateError } = await client
@@ -219,7 +257,43 @@ export async function updateItem(id: string, input: UpdateItemInput): Promise<Sa
     );
     if (error) throw new Error(error.message);
   }
+
+  if (input.tagIds !== undefined) {
+    const nextTagIds = new Set(input.tagIds);
+    const previousTagIds = new Set(previousTags.map((link) => link.tag_id));
+    const removedTagIds = [...previousTagIds].filter((tagId) => !nextTagIds.has(tagId));
+    const addedTagIds = [...nextTagIds].filter((tagId) => !previousTagIds.has(tagId));
+    if (removedTagIds.length) {
+      const { error } = await client.from('item_tags').delete().eq('saved_item_id', id).in('tag_id', removedTagIds);
+      if (error) throw new Error(error.message);
+    }
+    if (addedTagIds.length) {
+      const { data: userData, error: userError } = await client.auth.getUser();
+      if (userError) throw new Error(userError.message);
+      if (!userData.user) throw new Error('Sign in before editing a saved link.');
+      const { error } = await client.from('item_tags').insert(
+        addedTagIds.map((tagId) => ({ owner_id: userData.user.id, saved_item_id: id, tag_id: tagId })),
+      );
+      if (error) throw new Error(error.message);
+    }
+  }
   return getItemById(id);
+}
+
+export async function setItemFavorite(id: string, favorite: boolean): Promise<void> {
+  const { error } = await getSupabaseClient()
+    .from('saved_items')
+    .update({ is_favorite: favorite, updated_at: new Date().toISOString() })
+    .eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+export async function setItemArchived(id: string, archived: boolean): Promise<void> {
+  const { error } = await getSupabaseClient()
+    .from('saved_items')
+    .update({ archived_at: archived ? new Date().toISOString() : null, updated_at: new Date().toISOString() })
+    .eq('id', id);
+  if (error) throw new Error(error.message);
 }
 
 export async function deleteItem(id: string): Promise<void> {

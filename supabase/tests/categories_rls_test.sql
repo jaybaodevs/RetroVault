@@ -1,5 +1,5 @@
 begin;
-select plan(16);
+select plan(20);
 
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'owner@example.com'),
@@ -36,10 +36,20 @@ select results_eq(
   array['Recipes'],
   'an owner reads their category'
 );
+select is(
+  (select is_pinned from public.categories where id = '33333333-3333-3333-3333-333333333333'),
+  false,
+  'a new category starts unpinned'
+);
 select results_eq(
   $$update public.categories set name = 'Food' where id = '33333333-3333-3333-3333-333333333333' returning name$$,
   array['Food'],
   'an owner renames their category'
+);
+select results_eq(
+  $$update public.categories set is_pinned = true where id = '33333333-3333-3333-3333-333333333333' returning is_pinned$$,
+  array[true],
+  'an owner pins their category'
 );
 select is_empty(
   $$delete from public.categories where id = '44444444-4444-4444-4444-444444444444' returning id$$,
@@ -57,6 +67,10 @@ select is_empty(
   'another user cannot rename the owner category'
 );
 select is_empty(
+  $$update public.categories set is_pinned = false where id = '33333333-3333-3333-3333-333333333333' returning id$$,
+  'another user cannot change the owner category pin'
+);
+select is_empty(
   $$delete from public.categories where id = '33333333-3333-3333-3333-333333333333' returning id$$,
   'another user cannot delete the owner category'
 );
@@ -66,6 +80,11 @@ select results_eq(
   $$select name from public.categories where id = '33333333-3333-3333-3333-333333333333'$$,
   array['Food'],
   'the denied writes left the owner category intact'
+);
+select is(
+  (select is_pinned from public.categories where id = '33333333-3333-3333-3333-333333333333'),
+  true,
+  'the denied pin update left the owner pin intact'
 );
 select results_eq(
   $$delete from public.categories where id = '33333333-3333-3333-3333-333333333333' returning name$$,

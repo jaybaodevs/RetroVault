@@ -8,12 +8,13 @@ import {
   updateItem,
 } from './itemService';
 
-const { supabaseMock, listCategoriesMock } = vi.hoisted(() => ({
+const { supabaseMock, listCategoriesMock, listTagsMock } = vi.hoisted(() => ({
   supabaseMock: {
     auth: { getUser: vi.fn() },
     from: vi.fn(),
   },
   listCategoriesMock: vi.fn(),
+  listTagsMock: vi.fn(),
 }));
 
 vi.mock('../../lib/supabase', () => ({
@@ -22,6 +23,10 @@ vi.mock('../../lib/supabase', () => ({
 
 vi.mock('../categories/categoryService', () => ({
   listCategories: listCategoriesMock,
+}));
+
+vi.mock('../tags/tagService', () => ({
+  listTags: listTagsMock,
 }));
 
 type QueryResult = {
@@ -102,10 +107,11 @@ describe('itemService', () => {
       error: null,
     });
     supabaseMock.from.mockImplementation((table: string) => {
-      const response = resultsByTable.get(table)?.shift() ?? result(null);
+      const response = resultsByTable.get(table)?.shift() ?? result(table === 'item_tags' ? [] : null);
       return makeBuilder(response);
     });
     listCategoriesMock.mockResolvedValue(categories);
+    listTagsMock.mockResolvedValue([]);
   });
 
   it('saves a normalized link with hostname title fallback and category membership', async () => {
@@ -241,8 +247,8 @@ describe('itemService', () => {
 
     expect(item.categories.map((category) => category.categoryId)).toEqual(['cat-read', 'cat-recipes']);
     expect(item.categories[0]?.completedAt).toBe('2026-12-02T00:00:00.000Z');
-    expect(builders[3]?.delete).toHaveBeenCalled();
-    expect(builders[4]?.insert).toHaveBeenCalledWith([
+    expect(builders.some((query) => query.delete.mock.calls.length > 0)).toBe(true);
+    expect(builders.flatMap((query) => query.insert.mock.calls.map(([payload]) => payload))).toContainEqual([
       { owner_id: 'user-1', saved_item_id: 'item-1', category_id: 'cat-recipes' },
     ]);
   });

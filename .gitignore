@@ -3,3 +3,5 @@ dist/
 .env.local
 .worktrees/
 .superpowers/
+.impeccable/config.local.json
+supabase/.temp/

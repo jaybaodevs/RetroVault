@@ -13,6 +13,7 @@ type CategoryRow = {
   owner_id: string;
   name: string;
   purpose: CategoryPurpose | null;
+  is_pinned: boolean;
   created_at: string;
   updated_at: string;
 };
@@ -24,6 +25,8 @@ type SavedItemRow = {
   url: string;
   url_normalized: string;
   notes: string | null;
+  is_favorite: boolean;
+  archived_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -33,6 +36,20 @@ type ItemCategoryRow = {
   saved_item_id: string;
   category_id: string;
   completed_at: string | null;
+  created_at: string;
+};
+
+type TagRow = {
+  id: string;
+  owner_id: string;
+  name: string;
+  created_at: string;
+};
+
+type ItemTagRow = {
+  owner_id: string;
+  saved_item_id: string;
+  tag_id: string;
   created_at: string;
 };
 
@@ -46,11 +63,13 @@ export type Database = {
           owner_id: string;
           name: string;
           purpose?: CategoryPurpose | null;
+          is_pinned?: boolean;
           created_at?: string;
           updated_at?: string;
         };
         Update: {
           name?: string;
+          is_pinned?: boolean;
         };
         Relationships: [];
       };
@@ -63,6 +82,8 @@ export type Database = {
           url: string;
           url_normalized: string;
           notes?: string | null;
+          is_favorite?: boolean;
+          archived_at?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -71,6 +92,8 @@ export type Database = {
           url?: string;
           url_normalized?: string;
           notes?: string | null;
+          is_favorite?: boolean;
+          archived_at?: string | null;
           updated_at?: string;
         };
         Relationships: [];
@@ -87,6 +110,30 @@ export type Database = {
         Update: {
           completed_at?: string | null;
         };
+        Relationships: [];
+      };
+      tags: {
+        Row: TagRow;
+        Insert: {
+          id?: string;
+          owner_id: string;
+          name: string;
+          created_at?: string;
+        };
+        Update: {
+          name?: string;
+        };
+        Relationships: [];
+      };
+      item_tags: {
+        Row: ItemTagRow;
+        Insert: {
+          owner_id: string;
+          saved_item_id: string;
+          tag_id: string;
+          created_at?: string;
+        };
+        Update: Record<string, never>;
         Relationships: [];
       };
     };

@@ -1,12 +1,18 @@
 # Set up RetroVault
 
-RetroVault is a private, single-account library for links. It stores the URL, title, notes, categories, and queue completion state. It does not fetch page contents or create user accounts from the app.
+RetroVault is a private, single-account library for links. It stores the URL, title, notes, categories, tags, favorites, archive state, and queue completion. It does not fetch page contents or create user accounts from the app.
 
 ## 1. Create the Supabase project
 
 Create a Supabase project and keep the database password in a password manager. In the Supabase dashboard, open **SQL Editor**, paste the contents of [`supabase/migrations/202612030001_create_vault.sql`](../supabase/migrations/202612030001_create_vault.sql), and run it.
 
-The migration creates the tables, indexes, default-category function, and owner-only Row Level Security policies. Review the SQL output for errors before continuing.
+For a new project, run these migrations in order, once each, in SQL Editor:
+
+1. [`202612030001_create_vault.sql`](../supabase/migrations/202612030001_create_vault.sql) creates the core tables, indexes, default-category function, and owner-only Row Level Security policies.
+2. [`202612030002_add_tags_favorites_archive.sql`](../supabase/migrations/202612030002_add_tags_favorites_archive.sql) adds tags, favorites, archive state, and their owner-only policies.
+3. [`20261203000300_pin_categories.sql`](../supabase/migrations/20261203000300_pin_categories.sql) adds pinned categories.
+
+If the first two migrations are already applied, run only the third migration to enable pinned categories. Do not rerun migrations that are already applied. Review each SQL result before continuing.
 
 ## 2. Provision the one account
 
@@ -42,7 +48,7 @@ npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite and sign in with the provisioned account. The first authenticated visit creates Watch Later, Read Later, GitHub Repos, and AI Skills. Add custom categories from **Add link → Create a category** or from **Manage categories**.
+Open the local URL printed by Vite and sign in with the provisioned account. The first authenticated visit creates Watch Later, Read Later, GitHub Repos, and AI Skills. Add collections from the sidebar or while saving a resource. Add tags from the sidebar or while saving a resource.
 
 Useful development commands:
 

@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-02T19:40:29.7209662Z",
+  "title": "Design System: RetroVault",
+  "extensions": {
+    "colorMeta": {
+      "ink": { "role": "neutral", "displayName": "Black Ink", "tonalRamp": ["#111111", "#292929", "#414141", "#595959", "#727272", "#8B8B8B", "#A5A5A5", "#C0C0C0"] },
+      "paper": { "role": "neutral", "displayName": "Warm Paper", "tonalRamp": ["#201D17", "#3A352B", "#554E40", "#716858", "#8E8471", "#ACA18D", "#CBBFAC", "#E9DECC"] },
+      "paper-light": { "role": "neutral", "displayName": "Fresh Paper", "tonalRamp": ["#22211E", "#3D3A35", "#59554F", "#76716A", "#948E86", "#B2ACA3", "#D1CBC2", "#F0EAE0"] },
+      "arcade-yellow": { "role": "primary", "displayName": "Arcade Yellow", "tonalRamp": ["#332A00", "#594900", "#806900", "#A68A00", "#CCAB00", "#E6C21A", "#F2D34B", "#FFF0A8"] },
+      "bubblegum-pink": { "role": "secondary", "displayName": "Bubblegum Pink", "tonalRamp": ["#321727", "#542842", "#763A5D", "#984B78", "#BA5D93", "#D66FA9", "#E994C3", "#F8CDE4"] },
+      "mint": { "role": "tertiary", "displayName": "Arcade Mint", "tonalRamp": ["#0C281D", "#184631", "#246445", "#308258", "#3CA06C", "#4DBA83", "#79D4A8", "#B8EBD1"] },
+      "lavender": { "role": "secondary", "displayName": "Cabinet Lavender", "tonalRamp": ["#21142D", "#3B2352", "#552F78", "#6F3D9E", "#894BC4", "#A45BDD", "#C18DE9", "#DFC4F5"] },
+      "sky": { "role": "tertiary", "displayName": "Sky Blue", "tonalRamp": ["#10252C", "#1E414D", "#2B5D6E", "#39798F", "#4795B0", "#5AAFC9", "#88C6DA", "#BFE4EF"] },
+      "muted-ink": { "role": "neutral", "displayName": "Muted Ink", "tonalRamp": ["#171615", "#302E2B", "#494642", "#625E58", "#7B766E", "#969087", "#B1AAA0", "#CDC5BA"] },
+      "focus-purple": { "role": "secondary", "displayName": "Focus Purple", "tonalRamp": ["#1A1223", "#30203F", "#46305B", "#5C4077", "#725093", "#8965AA", "#A28BB9", "#C5B9D3"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Arcade Headline", "purpose": "Short page and dialog headings." },
+      "body": { "displayName": "Reading Mono", "purpose": "Saved content, controls, forms, and navigation." },
+      "label": { "displayName": "Compact Label", "purpose": "Short labels and counts; keep at readable sizes." }
+    },
+    "shadows": [
+      { "name": "hard-shadow", "value": "4px 4px 0 #151515", "purpose": "Overview and utility cards, plus the pixel art panel." },
+      { "name": "raised-action", "value": "3px 3px 0 #151515", "purpose": "Primary buttons and selected navigation." },
+      { "name": "large-surface", "value": "8px 8px 0 #151515", "purpose": "Authentication and dialog surfaces." }
+    ],
+    "motion": [
+      { "name": "quick-press", "value": "120ms ease", "purpose": "Small hover and press shifts on primary actions." },
+      { "name": "drawer", "value": "180ms cubic-bezier(.32,.72,0,1)", "purpose": "Mobile category drawer; disabled by reduced-motion preference." }
+    ],
+    "breakpoints": [
+      { "name": "rail-collapse", "value": "1180px" },
+      { "name": "mobile-drawer", "value": "760px" },
+      { "name": "compact-mobile", "value": "480px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Action",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Yellow action button with tactile ink shadow.",
+      "html": "<button class=\"ds-button-primary\" type=\"button\">Add resource</button>",
+      "css": ".ds-button-primary { min-height: 46px; padding: 0 18px; border: 3px solid #151515; border-radius: 6px; color: #151515; background: #ffda3e; box-shadow: 3px 3px 0 #151515; font: 700 13px/1.4 'Space Mono', monospace; transition: background-color 120ms ease, box-shadow 120ms ease, transform 120ms ease; } .ds-button-primary:hover { background: #ffe66a; box-shadow: 2px 2px 0 #151515; transform: translate(1px,1px); } .ds-button-primary:active { box-shadow: 0 0 0 #151515; transform: translate(3px,3px); } .ds-button-primary:focus-visible { outline: 3px solid #7254a0; outline-offset: 3px; }"
+    },
+    {
+      "name": "Search Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "High-contrast search control with a complete focus treatment.",
+      "html": "<label class=\"ds-search\"><svg aria-hidden=\"true\" viewBox=\"0 0 24 24\"><circle cx=\"10.8\" cy=\"10.8\" r=\"6.7\"/><path d=\"m16 16 5 5\"/></svg><input type=\"search\" name=\"search\" placeholder=\"Search titles, links, notes…\" /></label>",
+      "css": ".ds-search { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 12px; border: 3px solid #151515; border-radius: 6px; color: #151515; background: #fff; box-shadow: 3px 3px 0 #151515; } .ds-search svg { width: 20px; height: 20px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; } .ds-search input { width: 100%; min-width: 0; border: 0; outline: 0; color: #151515; background: transparent; font: 400 14px/1.5 'Space Mono', monospace; } .ds-search:focus-within { outline: 3px solid #7254a0; outline-offset: 2px; } .ds-search input::placeholder { color: #514b43; opacity: 1; }"
+    },
+    {
+      "name": "Selected Category",
+      "kind": "nav",
+      "refersTo": "category-selected",
+      "description": "Pink selected state for a primary destination, collection, or tag in the paper sidebar.",
+      "html": "<button class=\"ds-category\" type=\"button\" aria-current=\"page\"><span>Recipes</span></button>",
+      "css": ".ds-category { display: flex; align-items: center; min-height: 44px; width: 100%; padding: 8px 10px; border: 3px solid #151515; border-radius: 5px; color: #151515; background: #f28bc9; box-shadow: 3px 3px 0 #151515; text-align: left; font: 650 14px/1.4 'Space Mono', monospace; } .ds-category:hover { background: #fffdf8; } .ds-category:focus-visible { outline: 3px solid #7254a0; outline-offset: 3px; }"
+    },
+    {
+      "name": "Category Chip",
+      "kind": "chip",
+      "refersTo": "item-tag",
+      "description": "A small category label with an ink border and flat color.",
+      "html": "<span class=\"ds-chip\">Recipes</span>",
+      "css": ".ds-chip { display: inline-flex; align-items: center; min-height: 28px; padding: 4px 7px; border: 2px solid #151515; border-radius: 4px; color: #151515; background: #e7d8ff; font: 700 12px/1.4 'Space Mono', monospace; overflow-wrap: anywhere; }"
+    },
+    {
+      "name": "Saved Link Row",
+      "kind": "card",
+      "description": "A bordered list of saved links with paper surfaces and clear title hierarchy.",
+      "html": "<article class=\"ds-item\"><h3><a href=\"#\">One-pot tomato pasta</a></h3><a class=\"ds-url\" href=\"#\">example.com/recipes</a><p>Weeknight recipe to try.</p></article>",
+      "css": ".ds-item { padding: 16px 14px; border-bottom: 2px solid #151515; color: #151515; background: #fffdf8; font-family: 'Space Mono', monospace; } .ds-item h3 { margin: 0 0 5px; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; } .ds-item a { color: #151515; text-underline-offset: 3px; } .ds-item a:hover { text-decoration-thickness: 2px; } .ds-item p { margin: 9px 0 0; color: #514b43; font-size: 13px; line-height: 1.5; }"
+    },
+    {
+      "name": "Pixel Maze Signature",
+      "kind": "custom",
+      "description": "Original still pixel geometry used as a decorative brand signature.",
+      "html": "<div class=\"ds-pixel-panel\" aria-hidden=\"true\"><svg viewBox=\"0 0 168 112\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M9 8h34v10h21v17h-9v12h-15v-9H19v21h20v12h21v-9h16v21H51v12H9V78h10V58H9V30h12V18H9zm150 0h-26v12h-17v10h17v12h16v21h-16v12h-9v13h35V64h-11V41h11z\" fill=\"none\" stroke=\"#151515\" stroke-width=\"5\" shape-rendering=\"crispEdges\"/><path d=\"M78 30h12v-7h25v8h11v10h8v24h-9v10h-28v-7H83V57h-7V39h7z\" fill=\"#ffda3e\" stroke=\"#151515\" stroke-width=\"4\" shape-rendering=\"crispEdges\"/></svg></div>",
+      "css": ".ds-pixel-panel { display: grid; width: 174px; height: 104px; place-items: center; border: 3px solid #151515; border-radius: 7px; background: #b88af2; box-shadow: 4px 4px 0 #151515; } .ds-pixel-panel svg { width: 148px; max-width: 100%; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Playable Index",
+    "overview": "RetroVault treats saved resources like finds in a small arcade-era library: ordered and useful first, with the warmth of paper labels, black ink, and bright collection markers. Its interface is an Operate surface, so the expressive details stay around the edges of the work. Search, destination selection, and the saved-resource list remain the clearest elements.\n\nThe sidebar uses a paper field under a yellow brand header. Home, All Resources, Collections, Tags, Favorites, and Archive are distinct destinations. Dynamic collections and tags show account-derived counts and offer inline creation. Home shows real counts, recent resources, queue shortcuts, and collection shortcuts; All Resources is a separate full active-resource list. The visual world uses warm paper, firm black outlines, flat color, and compact offset shadows. A small original pixel creature moving through a maze gives the interface a recognizable signature. It is decorative, static by default, and never carries information needed to use the vault.",
+    "keyCharacteristics": [
+      "Paper and ink surfaces with confident, high-contrast outlines.",
+      "Yellow, pink, mint, lavender, and sky blue identify actions and collections.",
+      "Pixel lettering is reserved for short headings; Space Mono carries controls and saved content.",
+      "The layout keeps navigation, the working list, and quick category/queue access distinct."
+    ],
+    "rules": [
+      { "name": "The Ink Rule", "body": "Keep text and outlines ink-dark. Bright colors identify state and action; they do not replace readable foreground contrast.", "section": "colors" },
+      { "name": "The Two-Voice Rule", "body": "Use pixel lettering for short headings only; use Space Mono for information people need to read or act on.", "section": "typography" },
+      { "name": "The Offset Rule", "body": "Use a visible outline and a consistent offset when giving a surface depth; do not add soft ambient shadows.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do use account-derived counts and the user's actual collections and tags.",
+      "Do keep 44px minimum heights for primary controls and navigation targets.",
+      "Do preserve keyboard focus and reduced-motion support.",
+      "Do use the pixel illustration as a small supporting signature."
+    ],
+    "donts": [
+      "Don't add sample counts, hard-coded collections, external quick links, or features that are not part of the vault.",
+      "Don't use pixel type for long titles, notes, or form text.",
+      "Don't make the pixel artwork move continuously or rely on it for meaning."
+    ]
+  }
+}

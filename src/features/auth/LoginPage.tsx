@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useAuth } from './useAuth';
+import { PixelMazeArt } from '../library/PixelMazeArt';
 
 export function LoginPage() {
   const { recoveryMode, authMessage, signIn, resetPassword, updatePassword } = useAuth();
@@ -47,8 +48,10 @@ export function LoginPage() {
   return (
     <main className="app-shell">
       <section className="welcome-card auth-card" aria-labelledby="auth-title">
-        <p className="eyebrow">YOUR PRIVATE LIBRARY</p>
-        <h1 id="auth-title">RetroVault</h1>
+        <div className="auth-brand">
+          <PixelMazeArt />
+          <div><p className="eyebrow">YOUR PRIVATE LIBRARY</p><h1 id="auth-title">RetroVault</h1></div>
+        </div>
         <p className="welcome-copy">{title}</p>
         <form className="auth-form" onSubmit={submit}>
           {authMessage ? <p className="form-error" role="alert">{authMessage}</p> : null}
@@ -57,6 +60,7 @@ export function LoginPage() {
               <label>
                 New password
                 <input
+                  name="new-password"
                   autoComplete="new-password"
                   minLength={8}
                   onChange={(event) => setPassword(event.target.value)}
@@ -68,6 +72,7 @@ export function LoginPage() {
               <label>
                 Confirm new password
                 <input
+                  name="confirm-password"
                   autoComplete="new-password"
                   onChange={(event) => setConfirmation(event.target.value)}
                   required
@@ -80,7 +85,9 @@ export function LoginPage() {
             <label>
               Email
               <input
+                name="email"
                 autoComplete="email"
+                spellCheck={false}
                 onChange={(event) => setEmail(event.target.value)}
                 required
                 type="email"
@@ -92,6 +99,7 @@ export function LoginPage() {
             <label>
               Password
               <input
+                name="password"
                 autoComplete="current-password"
                 onChange={(event) => setPassword(event.target.value)}
                 required
