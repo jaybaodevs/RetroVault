@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LibraryPage } from './LibraryPage';
+import { RetroAlertProvider } from '../retro-alert/RetroAlertProvider';
+import { ThemeProvider } from '../theme/ThemeProvider';
 
 const { service, signOut } = vi.hoisted(() => ({
   service: {
@@ -16,7 +18,7 @@ const { service, signOut } = vi.hoisted(() => ({
 vi.mock('../auth/useAuth', () => ({ useAuth: () => ({ signOut }) }));
 vi.mock('../categories/categoryService', () => ({
   createCategory: vi.fn(), deleteCategory: vi.fn(), ensureDefaultCategories: service.ensureDefaultCategories,
-  listCategories: service.listCategories, renameCategory: vi.fn(), setCategoryPinned: service.setCategoryPinned,
+  listCategories: service.listCategories, MAX_PINNED_CATEGORIES: 5, renameCategory: vi.fn(), setCategoryPinned: service.setCategoryPinned,
 }));
 vi.mock('../items/itemService', () => ({ deleteItem: vi.fn(), listItems: service.listItems, saveItem: vi.fn(), setCategoryCompletion: vi.fn(), updateItem: vi.fn() }));
 vi.mock('../tags/tagService', () => ({
@@ -32,6 +34,7 @@ const item = {
 };
 
 describe('LibraryPage', () => {
+  function renderLibrary() { return render(<ThemeProvider><RetroAlertProvider><LibraryPage /></RetroAlertProvider></ThemeProvider>); }
   beforeEach(() => {
     vi.clearAllMocks();
     service.ensureDefaultCategories.mockResolvedValue([watch, recipes]);
@@ -41,7 +44,7 @@ describe('LibraryPage', () => {
   });
 
   it('initializes default categories and browses saved links by category', async () => {
-    render(<LibraryPage />);
+    renderLibrary();
     expect(await screen.findByRole('heading', { name: 'Your library at a glance' })).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Weeknight soup' })).toBeInTheDocument();
     expect(service.ensureDefaultCategories).toHaveBeenCalledOnce();
@@ -54,7 +57,7 @@ describe('LibraryPage', () => {
   });
 
   it('searches saved titles and notes', async () => {
-    render(<LibraryPage />);
+    renderLibrary();
     await screen.findByRole('heading', { name: 'Weeknight soup' });
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search your library' }), { target: { value: 'noodles' } });
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Weeknight soup' })).not.toBeInTheDocument());
@@ -63,7 +66,7 @@ describe('LibraryPage', () => {
 
   it('pins a category from Collections and keeps it in the full list and sidebar', async () => {
     service.setCategoryPinned.mockResolvedValue({ ...recipes, isPinned: true });
-    render(<LibraryPage />);
+    renderLibrary();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Collections' }));
     const pinButton = await screen.findByRole('button', { name: 'Pin Recipes to sidebar' });
@@ -75,5 +78,49 @@ describe('LibraryPage', () => {
     expect(screen.getByRole('button', { name: 'Open Recipes' })).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Your library' })).toHaveTextContent('Recipes');
     expect(screen.getByRole('heading', { name: 'Collections' })).toBeInTheDocument();
+  });
+
+  it('caps pinned collections at five while keeping unpin available', async () => {
+    const pinned = Array.from({ length: 5 }, (_, index) => ({
+      ...recipes,
+      id: `pinned-${index}`,
+      name: `Pinned ${index + 1}`,
+      isPinned: true,
+    }));
+    const unpinned = { ...recipes, id: 'sixth', name: 'Sixth collection' };
+    service.ensureDefaultCategories.mockResolvedValue([watch, ...pinned, unpinned]);
+    service.listCategories.mockResolvedValue([watch, ...pinned, unpinned]);
+    renderLibrary();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Collections' }));
+
+    expect(await screen.findByText('5 of 5 sidebar spots used. Unpin a collection to pin another.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pin Sixth collection to sidebar' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Unpin Pinned 1 from sidebar' })).toBeEnabled();
+    expect(screen.getByRole('navigation', { name: 'Your library' })).toHaveTextContent('5/5');
+    expect(service.setCategoryPinned).not.toHaveBeenCalled();
+  });
+
+  it('asks before signing out and leaves the session alone when cancelled', async () => {
+    renderLibrary();
+    await screen.findByRole('heading', { name: 'Your library at a glance' });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Stay' }));
+    expect(signOut).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    await screen.findByRole('heading', { name: 'Lock your vault?' });
+    fireEvent.click(document.querySelector('.retro-alert .primary-button')!);
+    await waitFor(() => expect(signOut).toHaveBeenCalledOnce());
+  });
+
+  it('keeps the library open and reports failure when sign-out fails', async () => {
+    signOut.mockRejectedValueOnce(new Error('network'));
+    renderLibrary();
+    await screen.findByRole('heading', { name: 'Your library at a glance' });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    await screen.findByRole('heading', { name: 'Lock your vault?' });
+    fireEvent.click(document.querySelector('.retro-alert .primary-button')!);
+    expect(await screen.findByRole('heading', { name: 'Could not sign out' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Your library at a glance' })).toBeInTheDocument();
   });
 });

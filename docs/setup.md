@@ -60,6 +60,19 @@ npm run build
 
 The SQL policy tests are under `supabase/tests`. In an environment with the Supabase CLI and Docker available, run `supabase db reset` followed by `supabase test db` against a local development project before deploying schema changes.
 
+## 5. Deploy to Vercel
+
+In the Vercel project settings, add these environment variables for each environment you deploy (Production, and Preview if you use preview deployments):
+
+```text
+VITE_SUPABASE_URL
+VITE_SUPABASE_ANON_KEY
+```
+
+Use the Supabase project URL and anon/public key described above. Do not use a service-role or secret key. Redeploy after changing environment variables.
+
+In Supabase **Authentication → URL Configuration**, set the Site URL to your production origin, for example `https://your-project.vercel.app/`, and add the exact production URL to the redirect allow list. Keep `http://localhost:5173/` in the allow list for local password recovery. If you use a custom domain or Vercel preview URLs for testing password recovery, add only the exact URLs you need.
+
 ## Privacy checks
 
 - Use one provisioned account and keep sign-up disabled.

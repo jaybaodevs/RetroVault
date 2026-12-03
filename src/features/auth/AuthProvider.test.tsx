@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Session } from '@supabase/supabase-js';
 import { AuthProvider } from './AuthProvider';
 import { useAuth } from './useAuth';
+import { RetroAlertProvider } from '../retro-alert/RetroAlertProvider';
 
 const { authMock } = vi.hoisted(() => ({
   authMock: {
@@ -38,6 +39,7 @@ function AuthControls() {
       <span>{auth.recoveryMode ? 'recovery mode' : 'normal mode'}</span>
       {auth.authMessage ? <span role="status">{auth.authMessage}</span> : null}
       <span role="alert">{error}</span>
+      <span>{auth.isOnline ? 'online' : 'offline'}</span>
       <button
         type="button"
         onClick={() => void auth.signIn('owner@example.com', 'secret').catch((reason: Error) => setError(reason.message))}
@@ -52,6 +54,7 @@ function AuthControls() {
 }
 
 describe('AuthProvider', () => {
+  function renderAuth() { return render(<RetroAlertProvider><AuthProvider><AuthControls /></AuthProvider></RetroAlertProvider>); }
   beforeEach(() => {
     vi.clearAllMocks();
     authMock.getSession.mockResolvedValue({ data: { session: signedInSession }, error: null });
@@ -64,35 +67,47 @@ describe('AuthProvider', () => {
   });
 
   it('restores the existing Supabase session', async () => {
-    render(
-      <AuthProvider>
-        <AuthControls />
-      </AuthProvider>,
-    );
+    renderAuth();
 
     expect(await screen.findByText('owner@example.com')).toBeInTheDocument();
   });
 
   it('surfaces a connection failure while restoring a session', async () => {
     authMock.getSession.mockResolvedValue({ data: { session: null }, error: new Error('offline') });
-    render(<AuthProvider><AuthControls /></AuthProvider>);
+    renderAuth();
     expect(await screen.findByRole('status')).toHaveTextContent(/could not reconnect/i);
   });
 
   it('explains when an existing session ends unexpectedly', async () => {
-    render(<AuthProvider><AuthControls /></AuthProvider>);
+    renderAuth();
     expect(await screen.findByText('owner@example.com')).toBeInTheDocument();
     emitAuthStateChange?.('SIGNED_OUT', null);
-    expect(await screen.findByRole('status')).toHaveTextContent(/your session ended/i);
+    expect(await screen.findByRole('dialog')).toHaveTextContent(/your session ended/i);
+  });
+
+  it('does not treat token refresh as session expiration and deduplicates sign-out', async () => {
+    renderAuth();
+    expect(await screen.findByText('owner@example.com')).toBeInTheDocument();
+    emitAuthStateChange?.('TOKEN_REFRESHED', signedInSession);
+    expect(screen.queryByText(/your session ended/i)).not.toBeInTheDocument();
+    emitAuthStateChange?.('SIGNED_OUT', null);
+    emitAuthStateChange?.('SIGNED_OUT', null);
+    expect(await screen.findByRole('dialog')).toHaveTextContent(/your session ended/i);
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  });
+
+  it('tracks browser online and offline events', async () => {
+    renderAuth();
+    expect(await screen.findByText('online')).toBeInTheDocument();
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+    window.dispatchEvent(new Event('offline'));
+    expect(await screen.findByText('offline')).toBeInTheDocument();
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
   });
 
   it('uses password sign-in and surfaces authentication errors', async () => {
     authMock.signInWithPassword.mockResolvedValue({ error: new Error('Invalid credentials') });
-    render(
-      <AuthProvider>
-        <AuthControls />
-      </AuthProvider>,
-    );
+    renderAuth();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
 
@@ -101,14 +116,17 @@ describe('AuthProvider', () => {
       password: 'secret',
     });
     expect(await screen.findByRole('alert')).toHaveTextContent('Invalid credentials');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('announces sign-in only after Supabase accepts the credentials', async () => {
+    renderAuth();
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByRole('heading', { name: 'Vault unlocked' })).toBeInTheDocument();
   });
 
   it('sends password reset to the current app URL', async () => {
-    render(
-      <AuthProvider>
-        <AuthControls />
-      </AuthProvider>,
-    );
+    renderAuth();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Reset password' }));
 

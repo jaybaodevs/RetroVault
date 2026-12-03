@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../auth/useAuth';
+import { useRetroAlert } from '../retro-alert/RetroAlertProvider';
+import { useTheme } from '../theme/ThemeProvider';
 import {
   createCategory,
   deleteCategory,
   ensureDefaultCategories,
   listCategories,
+  MAX_PINNED_CATEGORIES,
   renameCategory,
   setCategoryPinned,
   type Category,
@@ -29,6 +32,8 @@ import { PixelMazeArt } from './PixelMazeArt';
 
 export function LibraryPage() {
   const { signOut } = useAuth();
+  const { confirm, notify } = useRetroAlert();
+  const { theme, toggleTheme } = useTheme();
   const [categories, setCategories] = useState<Category[]>([]);
   const [tags, setTags] = useState<Tag[]>([]);
   const [items, setItems] = useState<SavedItemWithCategories[]>([]);
@@ -41,6 +46,13 @@ export function LibraryPage() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  async function handleSignOut() {
+    const confirmed = await confirm({ id: 'confirm-sign-out', variant: 'warning', title: 'Lock your vault?', message: 'You will need to sign in again to open your private library.', confirmLabel: 'Sign out', cancelLabel: 'Stay' });
+    if (!confirmed) return;
+    try { await signOut(); }
+    catch { notify({ id: 'sign-out-error', variant: 'error', title: 'Could not sign out', message: 'Your session is still active. Try signing out again.', autoDismissMs: 0 }); }
+  }
 
   async function refresh() {
     const [nextCategories, nextTags, nextItems] = await Promise.all([listCategories(), listTags(), listItems()]);
@@ -73,6 +85,7 @@ export function LibraryPage() {
   const categoryId = destination.startsWith('category:') ? destination.slice('category:'.length) : null;
   const tagId = destination.startsWith('tag:') ? destination.slice('tag:'.length) : undefined;
   const selectedCategory = categories.find((category) => category.id === categoryId);
+  const pinnedCategoryCount = categories.filter((category) => category.isPinned).length;
   const selectedTag = tags.find((tag) => tag.id === tagId);
   const isQueue = selectedCategory?.purpose === 'watch_later' || selectedCategory?.purpose === 'read_later';
   const isHome = destination === 'home';
@@ -142,6 +155,7 @@ export function LibraryPage() {
   }
 
   async function changeCategoryPin(id: string, isPinned: boolean) {
+    if (isPinned && pinnedCategoryCount >= MAX_PINNED_CATEGORIES) return;
     try {
       const updated = await setCategoryPinned(id, isPinned);
       setCategories((current) => current.map((category) => category.id === id ? updated : category));
@@ -160,7 +174,7 @@ export function LibraryPage() {
         <span><strong>{category.name}</strong><small>{categoryCounts.get(category.id) ?? 0} resources</small></span>
         <span className="collection-open-arrow" aria-hidden="true">→</span>
       </button>
-      <button className="collection-pin-button" aria-label={`${pinAction} ${category.name} ${pinLocation} sidebar`} aria-pressed={category.isPinned} onClick={() => void changeCategoryPin(category.id, !category.isPinned)} type="button">
+      <button className="collection-pin-button" aria-label={`${pinAction} ${category.name} ${pinLocation} sidebar`} aria-pressed={category.isPinned} disabled={!category.isPinned && pinnedCategoryCount >= MAX_PINNED_CATEGORIES} title={!category.isPinned && pinnedCategoryCount >= MAX_PINNED_CATEGORIES ? 'Unpin a collection before pinning another.' : undefined} onClick={() => void changeCategoryPin(category.id, !category.isPinned)} type="button">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 4h8l-1 5 3 3v2H6v-2l3-3zM12 14v6" /></svg>
       </button>
     </article>;
@@ -237,7 +251,7 @@ export function LibraryPage() {
           <span className="brand-name">RetroVault</span><span className="brand-subtitle">YOUR PRIVATE LIBRARY</span>
         </a>
         <CategoryNav categories={categories} tags={tags} categoryCounts={categoryCounts} tagCounts={tagCounts} favoriteCount={activeItems.filter((item) => item.isFavorite).length} archivedCount={items.length - activeItems.length} destination={destination} onSelect={selectDestination} onCreateCategory={async (name) => { await addCategory(name); }} onCreateTag={addTag} onManage={() => setShowManager(true)} />
-        <div className="sidebar-footer"><span className="privacy-mark">Private library</span><button className="signout-link" onClick={() => void signOut()} type="button">Sign out</button></div>
+        <div className="sidebar-footer"><button className="theme-sidebar-toggle" onClick={toggleTheme} type="button" aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}>{theme === 'light' ? '☾ Dark appearance' : '☀ Light appearance'}</button><span className="privacy-mark">Private library</span><button className="signout-link" onClick={() => void handleSignOut()} type="button">Sign out</button></div>
         <div className="sidebar-checkerboard" aria-hidden="true" />
       </aside>
       {mobileNavOpen ? <button aria-label="Close navigation" className="mobile-nav-scrim" onClick={() => setMobileNavOpen(false)} type="button" /> : null}
@@ -249,7 +263,7 @@ export function LibraryPage() {
         </header>
 
         <div className="library-content" id="library-content" tabIndex={-1}>
-          <div className={`library-heading-row${isHome ? ' home-heading' : ''}`}><div><h1>{isHome ? 'Your library at a glance' : heading}</h1><p className="library-subtitle">{isHome ? 'Your saved links, queues, and collections in one place.' : isArchive ? 'Archived resources stay here until you restore them.' : isCollections ? 'Browse your collections and pick up where you left off.' : 'A place for the things you want to come back to.'}</p></div><div className="heading-art"><PixelMazeArt /></div></div>
+          <div className={`library-heading-row${isHome ? ' home-heading' : ''}`}><div><h1>{isHome ? 'Your library at a glance' : heading}</h1><p className="library-subtitle">{isHome ? 'Your saved links, queues, and collections in one place.' : isArchive ? 'Archived resources stay here until you restore them.' : isCollections ? 'Browse your collections and pick up where you left off.' : 'A place for the things you want to come back to.'}</p>{isCollections && pinnedCategoryCount >= MAX_PINNED_CATEGORIES ? <p className="pin-limit-hint">5 of 5 sidebar spots used. Unpin a collection to pin another.</p> : null}</div><div className="heading-art"><PixelMazeArt /></div></div>
           {error ? <div className="library-error" role="alert"><span>{error}</span><button onClick={() => setError('')} type="button" aria-label="Dismiss error"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></svg></button></div> : null}
 
           {isHome ? <>

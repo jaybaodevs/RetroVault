@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import type { Category } from '../categories/categoryService';
+import { MAX_PINNED_CATEGORIES } from '../categories/categoryService';
 import type { Tag } from '../tags/tagService';
 
 export type LibraryDestination = 'home' | 'all' | 'collections' | 'tags' | 'favorites' | 'archive' | `category:${string}` | `tag:${string}`;
@@ -66,7 +67,7 @@ export function CategoryNav({ categories, tags, categoryCounts, tagCounts, favor
       </div>
 
       <div className="category-nav-heading">
-        <h2>Pinned</h2>
+        <h2>Pinned</h2><span className="pinned-category-limit" aria-label={`${categories.filter((category) => category.isPinned).length} of ${MAX_PINNED_CATEGORIES} pinned`}>{categories.filter((category) => category.isPinned).length}/{MAX_PINNED_CATEGORIES}</span>
         <button className="add-category-button" aria-label="Add collection" onClick={() => { setAdding('category'); setError(''); }} type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg></button>
       </div>
       {adding === 'category' ? <form className="sidebar-category-form" onSubmit={(event) => void submit(event)}><label className="visually-hidden" htmlFor="sidebar-new-category">New collection name</label><input autoFocus id="sidebar-new-category" maxLength={60} onChange={(event) => setName(event.target.value)} placeholder="e.g. Recipes…" required value={name} /><button className="sidebar-category-submit" aria-label="Save collection" disabled={busy} type="submit">✓</button><button className="sidebar-category-cancel" onClick={() => { setAdding(null); setName(''); }} type="button">Cancel</button></form> : null}

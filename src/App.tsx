@@ -2,6 +2,7 @@ import { AuthProvider } from './features/auth/AuthProvider';
 import { useAuth } from './features/auth/useAuth';
 import { LoginPage } from './features/auth/LoginPage';
 import { LibraryPage } from './features/library/LibraryPage';
+import { RetroBackground } from './features/background/RetroBackground';
 import { supabaseConfigured } from './lib/supabase';
 
 function AuthenticatedApp() {
@@ -18,7 +19,7 @@ function AuthenticatedApp() {
   return <LibraryPage />;
 }
 
-export function App() {
+function AppContent() {
   if (!supabaseConfigured) {
     return (
       <main className="app-shell">
@@ -39,4 +40,11 @@ export function App() {
       <AuthenticatedApp />
     </AuthProvider>
   );
+}
+
+export function App() {
+  return <div className="retro-app-root">
+    <RetroBackground />
+    <AppContent />
+  </div>;
 }

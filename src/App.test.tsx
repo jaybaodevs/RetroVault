@@ -8,6 +8,14 @@ vi.mock('./lib/supabase', () => ({
 }));
 
 describe('App', () => {
+  it('renders one accessibility-hidden shared background', () => {
+    const { container } = render(<App />);
+
+    const backgrounds = container.querySelectorAll('.retro-background');
+    expect(backgrounds).toHaveLength(1);
+    expect(backgrounds[0]).toHaveAttribute('aria-hidden', 'true');
+  });
+
   it('renders the RetroVault heading', () => {
     render(<App />);
 
