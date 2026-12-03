@@ -288,7 +288,7 @@ export function LibraryPage() {
             <label className="search-box"><svg className="search-symbol" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.7" /><path d="m16 16 5 5" /></svg><span className="visually-hidden">Search your library</span><input ref={searchRef} autoComplete="off" name="search" placeholder="Search titles, links, notes, collections, tags…" type="search" value={query} onChange={(event) => setQuery(event.target.value)} /><span className="search-shortcut" aria-hidden="true"><kbd>{searchModifier}</kbd><span>+</span><kbd>K</kbd></span></label>
           </div>
           <div className="topbar-actions">
-            <button className="primary-button add-button" title="Add resource" onClick={() => setShowForm(true)} type="button"><span aria-hidden="true">+</span> Add resource</button>
+            <button className="primary-button add-button" onClick={() => setShowForm(true)} type="button"><span aria-hidden="true">+</span> Add resource</button>
             <button className="topbar-icon-button" aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`} data-tooltip={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`} onClick={toggleTheme} type="button">
               {theme === 'light' ? <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20.1 15.4A8.2 8.2 0 0 1 8.6 3.9 8.6 8.6 0 1 0 20.1 15.4Z" /></svg> : <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>}
             </button>

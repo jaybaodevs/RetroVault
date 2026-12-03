@@ -454,29 +454,30 @@ h1 { margin: 0; font-size: clamp(2.3rem, 8vw, 3.6rem); letter-spacing: -.045em; 
 .topbar-icon-button:hover { background: var(--lavender); box-shadow: 1px 1px 0 var(--ink); transform: translate(2px, 2px); }
 .topbar-signout-button:hover { background: var(--toolbar-danger-hover); color: var(--toolbar-danger-hover-ink); box-shadow: 1px 1px 0 var(--ink); transform: translate(2px, 2px); }
 .topbar-icon-button:active, .topbar-signout-button:active { box-shadow: 0 0 0 var(--ink); transform: translate(3px, 3px); }
-.topbar-icon-button::after, .topbar-signout-button::after {
-  position: absolute;
-  z-index: 5;
-  top: calc(100% + 8px);
-  right: 0;
+.global-button-tooltip {
+  position: fixed;
+  z-index: 10000;
+  width: max-content;
+  max-width: min(240px, calc(100vw - 16px));
   padding: 5px 8px;
-  border: 1px solid var(--ink);
+  transform: translateX(-50%);
+  border: 2px solid var(--ink);
   border-radius: 3px;
   color: var(--ink);
   background: var(--paper-light);
   box-shadow: 2px 2px 0 var(--ink);
-  content: attr(data-tooltip);
   font-size: 11px;
   font-weight: 700;
-  opacity: 0;
+  line-height: 1.35;
+  text-align: center;
+  overflow-wrap: anywhere;
   pointer-events: none;
-  transform: translateY(-3px);
-  transition: opacity 150ms ease, transform 150ms ease;
-  visibility: hidden;
-  white-space: nowrap;
+  animation: button-tooltip-in 100ms ease-out both;
 }
-.topbar-icon-button:hover::after, .topbar-icon-button:focus-visible::after,
-.topbar-signout-button:hover::after, .topbar-signout-button:focus-visible::after { opacity: 1; transform: translateY(0); visibility: visible; }
+.global-button-tooltip.is-below { transform: translate(-50%, 0); }
+.global-button-tooltip.is-above { transform: translate(-50%, -100%); }
+@keyframes button-tooltip-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .global-button-tooltip { animation: none; } }
 .library-content { width: min(100%, 1540px); margin: 0 auto; padding: 30px clamp(20px, 3vw, 42px) 64px; }
 .library-heading-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 22px; }
 .library-heading-row > div:first-child { min-width: 0; }
@@ -1039,13 +1040,6 @@ h1 { margin: 0; font-size: clamp(2.3rem, 8vw, 3.6rem); letter-spacing: -.045em; 
 }
 :root[data-theme="dark"] .library-shell .topbar-icon-button:hover { color: var(--retro-dark-hard-shadow); background: var(--retro-dark-purple); }
 :root[data-theme="dark"] .library-shell .topbar-signout-button:hover { color: var(--toolbar-danger-hover-ink); background: var(--toolbar-danger-hover); }
-:root[data-theme="dark"] .library-shell .topbar-icon-button::after,
-:root[data-theme="dark"] .library-shell .topbar-signout-button::after {
-  color: var(--retro-dark-primary-text);
-  border-color: var(--retro-dark-window-border);
-  background: var(--retro-dark-window-bg);
-  box-shadow: 2px 2px 0 var(--retro-dark-hard-shadow);
-}
 :root[data-theme="dark"] .library-shell .sidebar-checkerboard {
   border-top-color: var(--retro-dark-window-border);
   background: repeating-conic-gradient(var(--retro-dark-purple) 0 25%, var(--retro-dark-hard-shadow) 0 50%) 0 0 / 16px 16px;
@@ -1250,9 +1244,7 @@ h1 { margin: 0; font-size: clamp(2.3rem, 8vw, 3.6rem); letter-spacing: -.045em; 
   .library-topbar,
   .search-box,
   .topbar-icon-button,
-  .topbar-signout-button,
-  .topbar-icon-button::after,
-  .topbar-signout-button::after { transition: none; }
+  .topbar-signout-button { transition: none; }
 
   :root[data-theme="dark"] .library-shell *,
   :root[data-theme="dark"] .library-shell *::before,
