@@ -109,7 +109,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { error } = await getSupabaseClient().auth.signOut();
     if (error) intentionalSignOut.current = false;
     if (error) throw error;
-    notify({ id: alertId('signed-out'), variant: 'success', title: 'Signed out', message: 'Your private library is locked.' });
   }, [notify]);
 
   const value = useMemo(

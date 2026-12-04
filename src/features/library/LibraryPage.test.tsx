@@ -172,7 +172,7 @@ describe('LibraryPage', () => {
     expect(screen.queryByRole('heading', { name: 'Vault locked' })).not.toBeInTheDocument();
   });
 
-  it('shows Vault locked feedback only after sign-out succeeds', async () => {
+  it('does not show a success popup after sign-out succeeds', async () => {
     let finishSignOut!: () => void;
     signOut.mockImplementationOnce(() => new Promise<void>((resolve) => { finishSignOut = resolve; }));
     renderLibrary();
@@ -186,6 +186,6 @@ describe('LibraryPage', () => {
     await waitFor(() => expect(signOut).toHaveBeenCalledOnce());
     expect(screen.queryByRole('heading', { name: 'Vault locked' })).not.toBeInTheDocument();
     finishSignOut();
-    expect(await screen.findByRole('heading', { name: 'Vault locked' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Vault locked' })).not.toBeInTheDocument();
   });
 });

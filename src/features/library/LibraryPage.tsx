@@ -71,7 +71,6 @@ export function LibraryPage() {
     if (!confirmed) return;
     try {
       await signOut();
-      notify({ id: 'sign-out-success', variant: 'success', title: 'Vault locked', message: 'You have been signed out securely.', autoDismissMs: 2600 });
     } catch {
       notify({ id: 'sign-out-error', variant: 'error', title: 'Could not sign out', message: 'Your session is still active. Try signing out again.', autoDismissMs: 0 });
     }
