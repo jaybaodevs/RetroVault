@@ -642,7 +642,7 @@ h1 { margin: 0; font-size: clamp(2.3rem, 8vw, 3.6rem); letter-spacing: -.045em; 
 .empty-mark svg { width: 95px; }
 .empty-library h2 { margin: 0; font-family: "Silkscreen", "Courier New", monospace; font-size: 1.08rem; line-height: 1.5; }
 .empty-library p { margin: 8px 0 18px; color: var(--muted-ink); font-size: var(--font-size-body); font-weight: 400; line-height: 1.55; }
-.library-loading { display: grid; min-height: 100vh; place-items: center; color: var(--ink); background: var(--yellow); font-weight: 700; }
+.library-loading { display: grid; min-height: 100vh; place-items: center; color: var(--ink); background: transparent; font-weight: 700; }
 .library-error { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 14px; padding: 12px 14px; border: 2px solid var(--ink); border-left-width: 8px; color: #7f241f; background: #ffe1dc; font-size: var(--font-size-secondary); font-weight: 700; }
 .library-error button, .icon-button { border: 0; color: inherit; background: transparent; font-size: 1.35rem; line-height: 1; }
 .library-error button:focus-visible, .rail-card-heading button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
@@ -1236,7 +1236,7 @@ h1 { margin: 0; font-size: clamp(2.3rem, 8vw, 3.6rem); letter-spacing: -.045em; 
 :root[data-theme="dark"] .library-shell .category-manager-list { border-top-color: var(--line-muted); }
 :root[data-theme="dark"] .library-shell .category-manager-list li { color: var(--retro-dark-primary-text); border-bottom-color: var(--line-muted); }
 :root[data-theme="dark"] .library-shell .sidebar-category-error { color: var(--retro-dark-error); }
-:root[data-theme="dark"] .library-shell .library-loading { color: var(--retro-dark-hard-shadow); background: var(--retro-dark-yellow); }
+:root[data-theme="dark"] .library-shell .library-loading { color: var(--retro-dark-hard-shadow); background: transparent; }
 :root[data-theme="dark"] .library-shell .mobile-menu-button { color: var(--retro-dark-primary-text); border-color: var(--retro-dark-window-border); background: var(--retro-dark-window-bg); }
 :root[data-theme="dark"] .library-shell .mobile-nav-scrim { background: rgb(8 7 11 / 72%); }
 
