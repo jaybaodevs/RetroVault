@@ -103,7 +103,6 @@ export function LoginPage() {
         {message && <p className="form-message" role="status">{message}</p>}
         <button className="primary-button" disabled={busy} type="submit"><span aria-hidden="true">{busy ? '▦ ' : '▸ '}</span>{busy ? 'Checking vault…' : recoveryMode ? 'Update password' : mode === 'reset' ? 'Send reset link' : 'Unlock vault'}</button>
       </form>
-      {!recoveryMode && mode === 'sign-in' && <button className="text-button" onClick={() => { setError(''); setMode('reset'); }} type="button">Forgot password?</button>}
       {!recoveryMode && mode === 'reset' && <button className="text-button" onClick={() => { setError(''); setMode('sign-in'); }} type="button">Back to sign in</button>}
     </AuthWindow>
   </main>;
