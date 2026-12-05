@@ -275,7 +275,7 @@ export function LibraryPage() {
           <svg aria-hidden="true" viewBox="0 0 64 64"><path d="M7 18h19l6 6h25v29H7z" /><path d="M14 12h19l5 6h20v29" /></svg>
           <span className="brand-name">RetroVault</span><span className="brand-subtitle">YOUR PRIVATE LIBRARY</span>
         </a>
-        <CategoryNav categories={categories} tags={tags} categoryCounts={categoryCounts} tagCounts={tagCounts} favoriteCount={activeItems.filter((item) => item.isFavorite).length} archivedCount={items.length - activeItems.length} canPinNewCategory={pinnedCategoryCount < MAX_PINNED_CATEGORIES} destination={destination} onSelect={selectDestination} onCreateCategory={addCategory} onCreateTag={addTag} onManage={() => setShowManager(true)} />
+        <CategoryNav categories={categories} tags={tags} categoryCounts={categoryCounts} tagCounts={tagCounts} favoriteCount={activeItems.filter((item) => item.isFavorite).length} archivedCount={items.length - activeItems.length} canPinNewCategory={pinnedCategoryCount < MAX_PINNED_CATEGORIES} destination={destination} onSelect={selectDestination} onToggleCategoryPin={changeCategoryPin} onCreateCategory={addCategory} onCreateTag={addTag} onManage={() => setShowManager(true)} />
         <div className="sidebar-footer"><span className="privacy-mark">Private library</span></div>
         <div className="sidebar-checkerboard" aria-hidden="true" />
       </aside>

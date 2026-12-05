@@ -381,6 +381,14 @@ h1 { margin: 0; font-size: clamp(2.3rem, 8vw, 3.6rem); letter-spacing: -.045em; 
 .category-link[data-purpose="read_later"] .category-folder { fill: var(--yellow); }
 .category-name { min-width: 0; flex: 1; overflow-wrap: anywhere; }
 .category-count { min-width: 25px; color: var(--muted-ink); font-size: var(--font-size-meta); font-variant-numeric: tabular-nums; text-align: right; }
+.pinned-category-row { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.pinned-category-row .category-link { flex: 1; min-width: 0; gap: 7px; padding-right: 5px; padding-left: 5px; border-width: 2px; }
+.pinned-category-row .category-folder { width: 19px; height: 19px; }
+.pinned-category-row .category-count { min-width: 22px; }
+.pinned-category-unpin { display: grid; width: 40px; height: 40px; flex: 0 0 40px; place-items: center; border: 2px solid transparent; border-radius: 4px; color: var(--muted-ink); background: transparent; }
+.pinned-category-unpin svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pinned-category-unpin:hover { color: var(--ink); border-color: var(--ink); background: var(--pink); box-shadow: 2px 2px 0 var(--ink); }
+.pinned-category-unpin:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .category-manage-link {
   justify-content: flex-start;
   margin-top: 8px;
@@ -1022,6 +1030,8 @@ h1 { margin: 0; font-size: clamp(2.3rem, 8vw, 3.6rem); letter-spacing: -.045em; 
 :root[data-theme="dark"] .library-shell .category-count,
 :root[data-theme="dark"] .library-shell .privacy-mark { color: var(--retro-dark-secondary-text); }
 :root[data-theme="dark"] .library-shell .category-folder { stroke: var(--retro-dark-hard-shadow); }
+:root[data-theme="dark"] .library-shell .pinned-category-unpin { color: var(--retro-dark-secondary-text); }
+:root[data-theme="dark"] .library-shell .pinned-category-unpin:hover { color: var(--retro-dark-hard-shadow); border-color: var(--retro-dark-hard-shadow); background: var(--retro-dark-purple); box-shadow: 2px 2px 0 var(--retro-dark-hard-shadow); }
 :root[data-theme="dark"] .library-shell .add-category-button,
 :root[data-theme="dark"] .library-shell .sidebar-category-submit {
   color: var(--retro-dark-primary-text);

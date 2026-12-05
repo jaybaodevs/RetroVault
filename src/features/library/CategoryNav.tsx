@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import type { Category } from '../categories/categoryService';
 import { MAX_PINNED_CATEGORIES } from '../categories/categoryService';
 import type { Tag } from '../tags/tagService';
@@ -15,6 +15,7 @@ type CategoryNavProps = {
   canPinNewCategory?: boolean;
   destination: LibraryDestination;
   onSelect(destination: LibraryDestination): void;
+  onToggleCategoryPin(id: string, isPinned: boolean): Promise<void>;
   onCreateCategory(name: string, isPinned?: boolean): Promise<unknown>;
   onCreateTag(name: string): Promise<Tag>;
   onManage(): void;
@@ -29,12 +30,13 @@ const navItems = [
   { destination: 'archive' as const, label: 'Archive', icon: <><path d="M3 5h18v4H3zM5 9v11h14V9" /><path d="M10 13h4" /></> },
 ];
 
-export function CategoryNav({ categories, tags, categoryCounts, tagCounts, favoriteCount, archivedCount, canPinNewCategory = true, destination, onSelect, onCreateCategory, onCreateTag, onManage }: CategoryNavProps) {
+export function CategoryNav({ categories, tags, categoryCounts, tagCounts, favoriteCount, archivedCount, canPinNewCategory = true, destination, onSelect, onToggleCategoryPin, onCreateCategory, onCreateTag, onManage }: CategoryNavProps) {
   const [adding, setAdding] = useState<'category' | 'tag' | null>(null);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [pinNewCategory, setPinNewCategory] = useState(false);
+  const addCollectionRef = useRef<HTMLButtonElement>(null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -72,13 +74,18 @@ export function CategoryNav({ categories, tags, categoryCounts, tagCounts, favor
 
       <div className="category-nav-heading">
         <h2>Pinned</h2><span className="pinned-category-limit" aria-label={`${categories.filter((category) => category.isPinned).length} of ${MAX_PINNED_CATEGORIES} pinned`}>{categories.filter((category) => category.isPinned).length}/{MAX_PINNED_CATEGORIES}</span>
-        <button className="add-category-button" aria-label="Add collection" onClick={() => { setAdding('category'); setError(''); setPinNewCategory(false); }} type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg></button>
+        <button ref={addCollectionRef} className="add-category-button" aria-label="Add collection" onClick={() => { setAdding('category'); setError(''); setPinNewCategory(false); }} type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg></button>
       </div>
       {adding === 'category' ? <form className="sidebar-category-form" onSubmit={(event) => void submit(event)}><label className="visually-hidden" htmlFor="sidebar-new-category">New collection name</label><input autoFocus id="sidebar-new-category" maxLength={60} onChange={(event) => setName(event.target.value)} placeholder="e.g. Recipes…" required value={name} /><button className="sidebar-category-submit" aria-label="Save collection" disabled={busy} type="submit">✓</button><label className={`pin-new-category${!canPinNewCategory ? ' is-disabled' : ''}`}><input checked={pinNewCategory} disabled={!canPinNewCategory || busy} onChange={(event) => setPinNewCategory(event.target.checked)} type="checkbox" /><span>Pin in sidebar</span></label>{!canPinNewCategory ? <span className="pin-capacity-note">Sidebar full ({MAX_PINNED_CATEGORIES}/{MAX_PINNED_CATEGORIES})</span> : null}<button className="sidebar-category-cancel" onClick={() => { setAdding(null); setName(''); setPinNewCategory(false); }} type="button">Cancel</button></form> : null}
       <div className="category-list">
-        {categories.filter((category) => category.isPinned).map((category, index) => <button className={`category-link${destination === `category:${category.id}` ? ' is-selected' : ''}`} aria-current={destination === `category:${category.id}` ? 'page' : undefined} data-color-index={index % 5} data-purpose={category.purpose} key={category.id} onClick={() => onSelect(`category:${category.id}`)} type="button">
-          <svg className="category-folder" aria-hidden="true" viewBox="0 0 24 24"><path d="M2.5 6.5h7l2 2H21v10.8H2.5z" /></svg><span className="category-name">{category.name}</span><span className="category-count">{categoryCounts.get(category.id) ?? 0}</span>
-        </button>)}
+        {categories.filter((category) => category.isPinned).map((category, index) => <div className="pinned-category-row" key={category.id}>
+          <button className={'category-link' + (destination === 'category:' + category.id ? ' is-selected' : '')} aria-current={destination === 'category:' + category.id ? 'page' : undefined} data-color-index={index % 5} data-purpose={category.purpose} onClick={() => onSelect('category:' + category.id)} type="button">
+            <svg className="category-folder" aria-hidden="true" viewBox="0 0 24 24"><path d="M2.5 6.5h7l2 2H21v10.8H2.5z" /></svg><span className="category-name">{category.name}</span><span className="category-count">{categoryCounts.get(category.id) ?? 0}</span>
+          </button>
+          <button className="pinned-category-unpin" aria-label={'Unpin ' + category.name + ' in sidebar'} onClick={async () => { await onToggleCategoryPin(category.id, false); addCollectionRef.current?.focus(); }} type="button">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 3h8l-1 6 3 3v2H6v-2l3-3zM12 14v6" /><path d="m5 5 14 14" /></svg>
+          </button>
+        </div>)}
         {!categories.some((category) => category.isPinned) ? <p className="category-empty-hint">Pin categories from Collections to keep them handy here.</p> : null}
       </div>
 
