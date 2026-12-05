@@ -33,7 +33,13 @@ import { ItemList } from './ItemList';
 import { PixelMazeArt } from './PixelMazeArt';
 import { ResourceBrowseControls } from './ResourceBrowseControls';
 import { QuickSaveDialog } from './QuickSaveDialog';
+import { LibraryManager } from './LibraryManager';
 import { buildQuickSaveBookmarklet, clearQuickSaveCapture, readQuickSaveCapture } from './quickSaveBookmarklet';
+import { BackupPage } from '../backup/BackupPage';
+import { createVaultBackup, restoreVaultBackup } from '../backup/backupService';
+import { downloadVaultBackup } from '../backup/downloadBackup';
+import type { VaultBackup } from '../backup/backupFormat';
+import type { RestoreSummary } from '../backup/backupService';
 
 export function LibraryPage() {
   const { signOut, session } = useAuth();
@@ -56,8 +62,11 @@ export function LibraryPage() {
   const [showQuickSave, setShowQuickSave] = useState(false);
   const [showManager, setShowManager] = useState(false);
   const [showTagManager, setShowTagManager] = useState(false);
+  const [showLibraryManager, setShowLibraryManager] = useState(false);
   const [showCategoryCreator, setShowCategoryCreator] = useState(false);
   const [showTagCreator, setShowTagCreator] = useState(false);
+  const [exportingBackup, setExportingBackup] = useState(false);
+  const [importingBackup, setImportingBackup] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -139,6 +148,7 @@ export function LibraryPage() {
   const isArchive = destination === 'archive';
   const isCollections = destination === 'collections';
   const isTags = destination === 'tags';
+  const isBackup = destination === 'backup';
   const categoryCounts = useMemo(() => {
     const counts = new Map<string, number>(categories.map((category) => [category.id, 0] as const));
     for (const item of items) {
@@ -184,7 +194,7 @@ export function LibraryPage() {
     return isAllResources ? sortItems(filtered, resourceSort) : filtered;
   }, [collectionFilterId, destination, effectiveResourceCollectionFilter, isAllResources, isArchive, isQueue, items, query, queueFilter, resourceFavoritesOnly, resourceSort, tagFilterId]);
   const recentItems = useMemo(() => [...visibleItems].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [visibleItems]);
-  const heading = isHome ? 'Home' : destination === 'all' ? 'All Resources' : destination === 'favorites' ? 'Favorites' : isArchive ? 'Archive' : isCollections ? 'Collections' : isTags ? 'Tags' : selectedCategory?.name ?? selectedTag?.name ?? 'Your library';
+  const heading = isHome ? 'Home' : destination === 'all' ? 'All Resources' : destination === 'favorites' ? 'Favorites' : isArchive ? 'Archive' : isCollections ? 'Collections' : isTags ? 'Tags' : isBackup ? 'Backup & Restore' : selectedCategory?.name ?? selectedTag?.name ?? 'Your library';
 
   function clearCaptureDraft() {
     if (!captureDraft) return;
@@ -351,6 +361,40 @@ export function LibraryPage() {
     catch (caught) { setError(caught instanceof Error ? caught.message : 'Archive status could not be updated.'); }
   }
 
+  async function exportBackup() {
+    setExportingBackup(true);
+    try {
+      downloadVaultBackup(await createVaultBackup());
+      setError('');
+      notify({ id: 'backup-downloaded', variant: 'success', title: 'BACKUP DOWNLOADED', message: 'Your private library backup is ready.', autoDismissMs: 2600 });
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Your backup could not be prepared.');
+    } finally {
+      setExportingBackup(false);
+    }
+  }
+
+  async function importBackup(backup: VaultBackup, onProgress: (completed: number, total: number) => void): Promise<RestoreSummary | null> {
+    const accepted = await confirm({
+      id: 'confirm-vault-restore',
+      variant: 'warning',
+      title: 'Restore this backup?',
+      message: 'Missing links and relationships will be added to this account. Existing links keep their current details, and nothing is deleted.',
+      confirmLabel: 'Restore backup',
+      cancelLabel: 'Cancel',
+    });
+    if (!accepted) return null;
+    setImportingBackup(true);
+    try {
+      const summary = await restoreVaultBackup(backup, onProgress);
+      try { await refresh(); }
+      catch { setError('The backup restored, but the library could not refresh. Reload the page to see the restored data.'); }
+      return summary;
+    } finally {
+      setImportingBackup(false);
+    }
+  }
+
   if (loading) return <main className="library-loading" role="status">Opening your library…</main>;
 
   const itemList = (list: SavedItemWithCategories[], variant: 'standard' | 'home' = 'standard') => <ItemList
@@ -374,7 +418,7 @@ export function LibraryPage() {
           <svg aria-hidden="true" viewBox="0 0 64 64"><path d="M7 18h19l6 6h25v29H7z" /><path d="M14 12h19l5 6h20v29" /></svg>
           <span className="brand-name">RetroVault</span><span className="brand-subtitle">YOUR PRIVATE LIBRARY</span>
         </a>
-        <CategoryNav categories={categories} tags={tags} categoryCounts={categoryCounts} tagCounts={tagCounts} resourceCount={activeItems.length} collectionCount={categories.length} tagTotalCount={tags.length} favoriteCount={activeItems.filter((item) => item.isFavorite).length} archivedCount={items.length - activeItems.length} userId={session?.user.id} destination={destination} onSelect={selectDestination} onToggleCategoryPin={changeCategoryPin} onToggleTagPin={changeTagPin} onRequestCreateCategory={() => setShowCategoryCreator(true)} onRequestCreateTag={() => setShowTagCreator(true)} onManage={() => setShowManager(true)} />
+        <CategoryNav categories={categories} tags={tags} categoryCounts={categoryCounts} tagCounts={tagCounts} resourceCount={activeItems.length} collectionCount={categories.length} tagTotalCount={tags.length} favoriteCount={activeItems.filter((item) => item.isFavorite).length} archivedCount={items.length - activeItems.length} userId={session?.user.id} destination={destination} onSelect={selectDestination} onToggleCategoryPin={changeCategoryPin} onToggleTagPin={changeTagPin} onRequestCreateCategory={() => setShowCategoryCreator(true)} onRequestCreateTag={() => setShowTagCreator(true)} onManage={() => setShowLibraryManager(true)} onBackup={() => selectDestination('backup')} />
         <div className="sidebar-footer"><span className="privacy-mark">Private library</span></div>
         <div className="sidebar-checkerboard" aria-hidden="true" />
       </aside>
@@ -397,7 +441,7 @@ export function LibraryPage() {
 
         <div className="library-content" id="library-content" tabIndex={-1}>
           <div className={`library-heading-row${isHome ? ' home-heading' : ''}${isCollections ? ' collections-heading' : ''}${isTags ? ' tags-heading' : ''}`}>
-            <div><h1>{isHome ? 'Your library at a glance' : heading}</h1><p className="library-subtitle">{isHome ? 'Your saved links, queues, and collections in one place.' : isArchive ? 'Archived resources stay here until you restore them.' : isCollections ? 'Browse your collections and pick up where you left off.' : 'A place for the things you want to come back to.'}</p></div>
+            <div><h1>{isHome ? 'Your library at a glance' : heading}</h1><p className="library-subtitle">{isHome ? 'Your saved links, queues, and collections in one place.' : isArchive ? 'Archived resources stay here until you restore them.' : isCollections ? 'Browse your collections and pick up where you left off.' : isBackup ? 'Keep a portable copy of your private library.' : 'A place for the things you want to come back to.'}</p></div>
             <div className="page-heading-tools">
               {isCollections ? <button className="primary-button heading-add-card" aria-label="Add collection" onClick={() => setShowCategoryCreator(true)} type="button"><span className="heading-add-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7.5h7l2 2H21v10H3z" /><path d="M12 12.5v5M9.5 15h5" /></svg></span><span className="heading-add-copy"><strong>Add collection</strong><small>Create a new category</small></span></button> : null}
               {isTags ? <button className="primary-button heading-add-card" aria-label="Add tag" onClick={() => setShowTagCreator(true)} type="button"><span className="heading-add-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m20 13-7 7L3 10V4h6z" /><circle cx="7.5" cy="7.5" r="1" /><path d="M15.5 5.5v5M13 8h5" /></svg></span><span className="heading-add-copy"><strong>Add tag</strong><small>Create a new tag</small></span></button> : null}
@@ -420,7 +464,7 @@ export function LibraryPage() {
                 <section className="rail-card home-collections-card"><div className="rail-card-heading"><h2>Collections</h2><button onClick={() => selectDestination('collections')} type="button">Browse</button></div>{categories.filter((category) => category.purpose === null).slice(0, 6).map((category) => <button className="rail-link" key={category.id} onClick={() => selectDestination(`category:${category.id}`)} type="button"><span>{category.name}</span><strong>{categoryCounts.get(category.id) ?? 0}</strong></button>)}{!categories.some((category) => category.purpose === null) ? <p className="rail-empty">Create a collection while adding a resource.</p> : null}</section>
               </aside>
             </div>
-          </> : isCollections || isTags ? <section className="collection-overview" aria-label={isTags ? 'Your tags' : 'Your collections'}>{isCollections ? categories.map(collectionCard) : tags.map(tagCard)}{isTags ? <button className="collection-create-card" onClick={() => setShowTagManager(true)} type="button">Manage tags</button> : <button className="collection-create-card" onClick={() => setShowManager(true)} type="button">Manage collections</button>}</section> : <section className="library-primary full-resource-list" aria-label={heading}>
+          </> : isBackup ? <BackupPage accountEmail={session?.user.email} exporting={exportingBackup} importing={importingBackup} onExport={exportBackup} onRestore={importBackup} /> : isCollections || isTags ? <section className="collection-overview" aria-label={isTags ? 'Your tags' : 'Your collections'}>{isCollections ? categories.map(collectionCard) : tags.map(tagCard)}{isTags ? <button className="collection-create-card" onClick={() => setShowTagManager(true)} type="button">Manage tags</button> : <button className="collection-create-card" onClick={() => setShowManager(true)} type="button">Manage collections</button>}</section> : <section className="library-primary full-resource-list" aria-label={heading}>
             {isAllResources ? <ResourceBrowseControls categories={categories} tags={tags} sort={resourceSort} collectionId={effectiveResourceCollectionFilter} tagId={effectiveResourceTagFilter} favoritesOnly={resourceFavoritesOnly} onSortChange={setResourceSort} onCollectionChange={setResourceCollectionFilter} onTagChange={setResourceTagFilter} onFavoritesChange={setResourceFavoritesOnly} onClearFilters={clearResourceBrowseFilters} /> : null}
             <div className="results-heading"><h2>{isQueue ? queueFilter === 'active' ? 'Still to go' : 'Completed' : selectedTag ? `Tagged ${selectedTag.name}` : isArchive ? 'Archived resources' : heading}</h2><span className="item-count">{visibleItems.length} {visibleItems.length === 1 ? 'item' : 'items'}</span></div>
             {isQueue ? <div className="queue-filters" role="group" aria-label={(selectedCategory?.name ?? 'Queue') + ' items'}><button aria-pressed={queueFilter === 'active'} onClick={() => setQueueFilter('active')} type="button">To {selectedCategory?.purpose === 'watch_later' ? 'watch' : 'read'}</button><button aria-pressed={queueFilter === 'completed'} onClick={() => setQueueFilter('completed')} type="button">{selectedCategory?.purpose === 'watch_later' ? 'Watched' : 'Read'}</button></div> : null}
@@ -435,6 +479,7 @@ export function LibraryPage() {
       {showTagCreator ? <TagCreateDialog onCreate={addTag} onCreated={() => selectDestination('tags')} onClose={() => setShowTagCreator(false)} /> : null}
       {showManager ? <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowManager(false); }}><div className="modal-card" role="dialog" aria-modal="true" aria-label="Manage collections"><CategoryManager categories={categories} onRename={changeCategoryName} onDelete={removeCategory} onClose={() => setShowManager(false)} /></div></div> : null}
       {showTagManager ? <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowTagManager(false); }}><div className="modal-card" role="dialog" aria-modal="true" aria-label="Manage tags"><TagManager tags={tags} onRename={changeTagName} onDelete={removeTag} onClose={() => setShowTagManager(false)} /></div></div> : null}
+      {showLibraryManager ? <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowLibraryManager(false); }}><div className="modal-card library-manager-modal" role="dialog" aria-modal="true" aria-label="Manage collections and tags"><LibraryManager categories={categories} tags={tags} onRenameCategory={changeCategoryName} onDeleteCategory={removeCategory} onRenameTag={changeTagName} onDeleteTag={removeTag} onClose={() => setShowLibraryManager(false)} /></div></div> : null}
     </main>
   );
 }

@@ -64,12 +64,13 @@ export async function createCategory(name: string, isPinned = false): Promise<Ca
 
   const { data, error } = await client
     .from('categories')
-    .insert({ owner_id: userData.user.id, name: normalizedName, purpose: null, is_pinned: isPinned })
+    .insert({ owner_id: userData.user.id, name: normalizedName, purpose: null })
     .select('*')
     .single();
 
   if (error) throwCategoryError(error);
-  return mapCategory(data);
+  const created = mapCategory(data);
+  return isPinned ? setCategoryPinned(created.id, true) : created;
 }
 
 export async function renameCategory(id: string, name: string): Promise<Category> {

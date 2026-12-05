@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Category } from '../categories/categoryService';
 import type { Tag } from '../tags/tagService';
 
-export type LibraryDestination = 'home' | 'all' | 'collections' | 'tags' | 'favorites' | 'archive' | `category:${string}` | `tag:${string}`;
+export type LibraryDestination = 'home' | 'all' | 'collections' | 'tags' | 'favorites' | 'archive' | 'backup' | `category:${string}` | `tag:${string}`;
 
 type CategoryNavProps = {
   categories: Category[];
@@ -22,6 +22,7 @@ type CategoryNavProps = {
   onRequestCreateCategory(): void;
   onRequestCreateTag(): void;
   onManage(): void;
+  onBackup?(): void;
 };
 
 const navItems = [
@@ -89,7 +90,7 @@ function revealDestination(list: HTMLDivElement | null, destination: string) {
   else if (rowBounds.bottom > listBounds.bottom) list.scrollTop += rowBounds.bottom - listBounds.bottom;
 }
 
-export function CategoryNav({ categories, tags, categoryCounts, tagCounts, resourceCount, collectionCount, tagTotalCount, favoriteCount, archivedCount, userId, destination, onSelect, onToggleCategoryPin, onToggleTagPin, onRequestCreateCategory, onRequestCreateTag, onManage }: CategoryNavProps) {
+export function CategoryNav({ categories, tags, categoryCounts, tagCounts, resourceCount, collectionCount, tagTotalCount, favoriteCount, archivedCount, userId, destination, onSelect, onToggleCategoryPin, onToggleTagPin, onRequestCreateCategory, onRequestCreateTag, onManage, onBackup }: CategoryNavProps) {
   const addCollectionRef = useRef<HTMLButtonElement>(null);
   const addTagRef = useRef<HTMLButtonElement>(null);
   const [pinnedCollapsed, togglePinnedCollapsed] = useCollapsedPreference(userId, 'pinned');
@@ -171,7 +172,10 @@ export function CategoryNav({ categories, tags, categoryCounts, tagCounts, resou
         </div>
       </section>
 
-      <button className="category-manage-link" onClick={onManage} type="button">Manage collections</button>
+      <div className="sidebar-tools-links">
+        <button className="category-manage-link library-manager-link" onClick={onManage} type="button"><svg className="category-nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2.5 8h7l1.5 2H14v9H2.5z" /><path d="m17.5 3 4 4-4 4-4-4z" /><circle cx="17.5" cy="7" r=".6" /></svg><span>Manage collections &amp; tags</span></button>
+        <button className={`category-manage-link${destination === 'backup' ? ' is-selected' : ''}`} aria-current={destination === 'backup' ? 'page' : undefined} onClick={() => onBackup?.()} type="button"><svg className="category-nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h12l3 3v13H4V4z" /><path d="M8 4v6h8V4M8 20v-6h8v6" /></svg><span>Backup &amp; Restore</span></button>
+      </div>
     </nav>
   );
 

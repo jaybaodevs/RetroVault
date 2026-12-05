@@ -42,6 +42,11 @@ export type SaveItemInput = {
 
 export type UpdateItemInput = SaveItemInput;
 
+export type RestoreItemInput = SaveItemInput & {
+  archivedAt: string | null;
+  queues: Array<{ categoryId: string; completedAt: string | null }>;
+};
+
 function singleCategoryIds(categoryIds: string[]): string[] {
   const uniqueIds = [...new Set(categoryIds)];
   if (uniqueIds.length > 1) throw new Error('Choose one main collection for each resource.');
@@ -228,6 +233,60 @@ export async function saveItem(input: SaveItemInput): Promise<SavedItemWithCateg
   return getItemById(itemId);
 }
 
+export async function restoreItemIfMissing(input: RestoreItemInput): Promise<{ created: boolean; item: SavedItemWithCategories }> {
+  const selectedCategoryIds = singleCategoryIds(input.categoryIds);
+  const client = getSupabaseClient();
+  const { data: userData, error: userError } = await client.auth.getUser();
+  if (userError) throw new Error(userError.message);
+  if (!userData.user) throw new Error('Sign in before restoring a backup.');
+
+  const url = normalizeUrl(input.url);
+  const { data: inserted, error: insertError } = await client.from('saved_items').insert({
+    owner_id: userData.user.id,
+    title: titleFor(input.title, url),
+    url,
+    url_normalized: url,
+    notes: notesFor(input.notes),
+    is_favorite: Boolean(input.isFavorite),
+    is_quick_access: Boolean(input.isQuickAccess),
+  }).select('id').single();
+
+  if (insertError?.code === '23505') {
+    const { data: existing, error } = await client.from('saved_items').select('id').eq('url_normalized', url).single();
+    if (error) throw new Error(error.message);
+    return { created: false, item: await getItemById(existing.id) };
+  }
+  if (insertError) throwItemError(insertError);
+
+  const itemId = inserted.id;
+  try {
+    const categories = [
+      ...selectedCategoryIds.map((categoryId) => ({ owner_id: userData.user.id, saved_item_id: itemId, category_id: categoryId })),
+      ...input.queues.map(({ categoryId }) => ({ owner_id: userData.user.id, saved_item_id: itemId, category_id: categoryId })),
+    ];
+    if (categories.length) {
+      const { error } = await client.from('item_categories').insert(categories);
+      if (error) throw new Error(error.message);
+    }
+    const tagIds = [...new Set(input.tagIds ?? [])];
+    if (tagIds.length) {
+      const { error } = await client.from('item_tags').insert(tagIds.map((tagId) => ({ owner_id: userData.user.id, saved_item_id: itemId, tag_id: tagId })));
+      if (error) throw new Error(error.message);
+    }
+    if (input.archivedAt) await setItemArchived(itemId, true, input.archivedAt);
+    for (const queue of input.queues) {
+      if (queue.completedAt) await setCategoryCompletion(itemId, queue.categoryId, true, queue.completedAt);
+    }
+    return { created: true, item: await getItemById(itemId) };
+  } catch (error) {
+    try { await deleteItem(itemId); } catch (rollbackError) {
+      const detail = rollbackError instanceof Error ? rollbackError.message : 'unknown rollback error';
+      throw new Error(`${error instanceof Error ? error.message : 'Backup item restore failed.'} The partial resource could not be rolled back: ${detail}`);
+    }
+    throw error;
+  }
+}
+
 export async function updateItem(id: string, input: UpdateItemInput): Promise<SavedItemWithCategories> {
   const selectedCategoryIds = singleCategoryIds(input.categoryIds);
   const client = getSupabaseClient();
@@ -315,10 +374,10 @@ export async function setItemFavorite(id: string, favorite: boolean): Promise<vo
   if (error) throw new Error(error.message);
 }
 
-export async function setItemArchived(id: string, archived: boolean): Promise<void> {
+export async function setItemArchived(id: string, archived: boolean, archivedAt?: string): Promise<void> {
   const { error } = await getSupabaseClient()
     .from('saved_items')
-    .update({ archived_at: archived ? new Date().toISOString() : null, updated_at: new Date().toISOString() })
+    .update({ archived_at: archived ? archivedAt ?? new Date().toISOString() : null, updated_at: new Date().toISOString() })
     .eq('id', id);
   if (error) throw new Error(error.message);
 }
@@ -338,10 +397,11 @@ export async function setCategoryCompletion(
   savedItemId: string,
   categoryId: string,
   completed: boolean,
+  completedAt?: string,
 ): Promise<void> {
   const { error } = await getSupabaseClient()
     .from('item_categories')
-    .update({ completed_at: completed ? new Date().toISOString() : null })
+    .update({ completed_at: completed ? completedAt ?? new Date().toISOString() : null })
     .eq('saved_item_id', savedItemId)
     .eq('category_id', categoryId);
   if (error) throw new Error(error.message);
