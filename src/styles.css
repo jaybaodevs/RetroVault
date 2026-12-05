@@ -730,6 +730,19 @@ h1 { margin: 0; font-size: clamp(2.3rem, 8vw, 3.6rem); letter-spacing: -.045em; 
 .library-error button:focus-visible, .rail-card-heading button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .modal-backdrop { position: fixed; z-index: 10; inset: 0; display: grid; place-items: center; overflow-y: auto; overscroll-behavior: contain; padding: 22px; background: rgb(21 21 21 / 72%); }
 .modal-card { width: min(100%, 600px); max-height: min(92vh, 900px); overflow-y: auto; border: 3px solid var(--ink); border-radius: 8px; background: var(--paper-light); box-shadow: 8px 8px 0 var(--ink); }
+.quick-save-dialog { width: min(100%, 560px); max-height: min(90dvh, 760px); padding: clamp(20px, 4vw, 30px); }
+.quick-save-dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; }
+.quick-save-dialog-heading .eyebrow { margin: 0 0 8px; color: #60467f; font-size: 10px; font-weight: 700; letter-spacing: .12em; }
+.quick-save-dialog-heading h2 { margin: 0; color: var(--ink); font-family: "Silkscreen", "Courier New", monospace; font-size: 1.25rem; }
+.quick-save-intro { margin: 0 0 14px; color: var(--muted-ink); line-height: 1.5; }
+.quick-save-steps { display: grid; gap: 8px; margin: 0 0 18px; padding-left: 24px; color: var(--ink); line-height: 1.5; }
+.quick-save-code-label { display: block; margin-bottom: 6px; color: var(--ink); font-size: var(--font-size-label); font-weight: 700; }
+.quick-save-code { display: block; width: 100%; min-height: 94px; resize: vertical; padding: 10px; border: 2px solid var(--ink); border-radius: 4px; color: var(--ink); background: var(--input-surface); font: 11px/1.5 "Space Mono", monospace; overflow-wrap: anywhere; }
+.quick-save-code:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.quick-save-copy-status { min-height: 36px; margin: 8px 0 16px; color: var(--muted-ink); font-size: var(--font-size-meta); line-height: 1.5; }
+.quick-save-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.quick-save-actions button { min-height: 44px; }
+.quick-save-dialog .icon-button:focus-visible, .quick-save-actions button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .category-create-dialog { width: min(100%, 480px); }
 .category-create-panel { padding: clamp(22px, 5vw, 32px); }
 .category-create-panel .dialog-heading { align-items: center; margin-bottom: 20px; }
@@ -1546,6 +1559,7 @@ h1 { margin: 0; font-size: clamp(2.3rem, 8vw, 3.6rem); letter-spacing: -.045em; 
   box-shadow: 8px 8px 0 var(--retro-dark-hard-shadow);
 }
 :root[data-theme="dark"] .library-shell .dialog-heading h2,
+:root[data-theme="dark"] .library-shell .quick-save-dialog-heading h2,
 :root[data-theme="dark"] .library-shell .category-create-form > label:not(.pin-new-category),
 :root[data-theme="dark"] .library-shell .item-form > label,
 :root[data-theme="dark"] .library-shell .category-picker legend { color: var(--retro-dark-primary-text); }
@@ -1563,6 +1577,19 @@ h1 { margin: 0; font-size: clamp(2.3rem, 8vw, 3.6rem); letter-spacing: -.045em; 
   border-color: var(--retro-dark-hard-shadow);
   background: #f28bc9;
 }
+:root[data-theme="dark"] .library-shell .quick-save-dialog-heading .eyebrow { color: var(--retro-dark-purple); }
+:root[data-theme="dark"] .library-shell .quick-save-intro,
+:root[data-theme="dark"] .library-shell .quick-save-copy-status { color: var(--retro-dark-secondary-text); }
+:root[data-theme="dark"] .library-shell .quick-save-steps,
+:root[data-theme="dark"] .library-shell .quick-save-code-label { color: var(--retro-dark-primary-text); }
+:root[data-theme="dark"] .library-shell .quick-save-code {
+  color: var(--retro-dark-primary-text);
+  border-color: var(--retro-dark-input-border);
+  background: var(--retro-dark-input-bg);
+}
+:root[data-theme="dark"] .library-shell .quick-save-code:focus-visible,
+:root[data-theme="dark"] .library-shell .quick-save-dialog .icon-button:focus-visible,
+:root[data-theme="dark"] .library-shell .quick-save-actions button:focus-visible { outline-color: var(--retro-dark-purple); }
 :root[data-theme="dark"] .library-shell .item-form input:not([type=checkbox]):not([type=radio]),
 :root[data-theme="dark"] .library-shell .item-form textarea,
 :root[data-theme="dark"] .library-shell .rename-row input,

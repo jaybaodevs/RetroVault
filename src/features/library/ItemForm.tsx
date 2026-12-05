@@ -13,6 +13,9 @@ type ItemFormProps = {
   initialItem?: SavedItemWithCategories;
   ownerId?: string;
   explicitCategoryId?: string | null;
+  capturedUrl?: string;
+  capturedTitle?: string;
+  captureError?: string;
   requestCloseRef?: { current: () => void };
   onSave(input: SaveItemInput, options?: { addAnother: boolean }): Promise<void>;
   onCreateCategory(name: string, isPinned?: boolean): Promise<Category>;
@@ -208,15 +211,16 @@ function TagMultiSelect({ tags, selectedIds, onToggle, onCreateTag }: {
 export function ItemForm(props: ItemFormProps) {
   const { categories, tags = [], items = [], initialItem, ownerId = '', onSave, onCreateCategory, onCreateTag, onEditDuplicate, onViewDuplicate, onCancel, requestCloseRef } = props;
   const { notify, confirm } = useRetroAlert();
-  const [url, setUrl] = useState(initialItem?.url ?? '');
-  const [title, setTitle] = useState(initialItem?.title ?? '');
-  const [titleTouched, setTitleTouched] = useState(Boolean(initialItem));
+  const [url, setUrl] = useState(initialItem?.url ?? props.capturedUrl ?? '');
+  const [title, setTitle] = useState(initialItem?.title ?? props.capturedTitle ?? '');
+  const [titleTouched, setTitleTouched] = useState(Boolean(initialItem || props.capturedTitle));
+  const [captureBaseline, setCaptureBaseline] = useState(() => ({ url: props.capturedUrl ?? '', title: props.capturedTitle ?? '' }));
   const [notes, setNotes] = useState(initialItem?.notes ?? '');
   const [categoryId, setCategoryId] = useState<string | null>(() => initialCategory(props));
   const [tagIds, setTagIds] = useState<string[]>(initialItem?.tags?.map((tag) => tag.id) ?? []);
   const [urlError, setUrlError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(props.captureError ?? '');
   const [moreOpen, setMoreOpen] = useState(() => {
     if (initialItem && (initialItem.notes || initialItem.isFavorite || initialItem.isQuickAccess)) return true;
     try { return window.localStorage.getItem(storageKey(ownerId, 'editor-details')) === 'open'; } catch { return false; }
@@ -236,7 +240,7 @@ export function ItemForm(props: ItemFormProps) {
   const hostname = useMemo(() => { try { return normalizedUrl ? new URL(normalizedUrl).hostname : ''; } catch { return ''; } }, [normalizedUrl]);
   const advancedHasValues = Boolean(notes.trim() || favorite || quickAccess);
   const initialCollection = initialItem ? initialItem.categories.length === 1 ? initialItem.categories[0].categoryId : initialItem.categories.length > 1 ? null : '' : initialCategory(props);
-  const dirty = url !== (initialItem?.url ?? '') || title !== (initialItem?.title ?? '') || notes !== (initialItem?.notes ?? '') || categoryId !== initialCollection || JSON.stringify(tagIds) !== JSON.stringify(initialItem?.tags?.map((tag) => tag.id) ?? []) || favorite !== Boolean(initialItem?.isFavorite) || quickAccess !== Boolean(initialItem?.isQuickAccess);
+  const dirty = url !== (initialItem?.url ?? captureBaseline.url) || title !== (initialItem?.title ?? captureBaseline.title) || notes !== (initialItem?.notes ?? '') || categoryId !== initialCollection || JSON.stringify(tagIds) !== JSON.stringify(initialItem?.tags?.map((tag) => tag.id) ?? []) || favorite !== Boolean(initialItem?.isFavorite) || quickAccess !== Boolean(initialItem?.isQuickAccess);
 
   useEffect(() => {
     originalFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -295,6 +299,7 @@ export function ItemForm(props: ItemFormProps) {
       await onSave({ url, title, notes, categoryIds: categoryId ? [categoryId] : [], tagIds, isFavorite: favorite, isQuickAccess: quickAccess }, { addAnother });
       if (addAnother) {
         setUrl(''); setTitle(''); setTitleTouched(false); setNotes(''); setTagIds([]); setFavorite(false); setQuickAccess(false); setUrlError(''); setError('');
+        if (!initialItem) setCaptureBaseline({ url: '', title: '' });
         window.requestAnimationFrame(() => urlRef.current?.focus());
       }
     } catch (cause) {
@@ -314,6 +319,7 @@ export function ItemForm(props: ItemFormProps) {
   }
   function changeUrl(value: string) {
     setUrl(value); setUrlError(value.trim() ? urlMessage(value) : '');
+    if (props.captureError) setError('');
     if (!titleTouched) { try { setTitle(new URL(value).hostname); } catch { setTitle(''); } }
   }
 

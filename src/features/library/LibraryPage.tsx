@@ -32,6 +32,8 @@ import { filterItems, sortItems, type QueueFilter, type ResourceSort } from './l
 import { ItemList } from './ItemList';
 import { PixelMazeArt } from './PixelMazeArt';
 import { ResourceBrowseControls } from './ResourceBrowseControls';
+import { QuickSaveDialog } from './QuickSaveDialog';
+import { buildQuickSaveBookmarklet, clearQuickSaveCapture, readQuickSaveCapture } from './quickSaveBookmarklet';
 
 export function LibraryPage() {
   const { signOut, session } = useAuth();
@@ -47,8 +49,11 @@ export function LibraryPage() {
   const [resourceCollectionFilter, setResourceCollectionFilter] = useState('all');
   const [resourceTagFilter, setResourceTagFilter] = useState('all');
   const [resourceFavoritesOnly, setResourceFavoritesOnly] = useState(false);
+  const [captureCapturedAtLoad] = useState(() => readQuickSaveCapture(window.location.hash));
+  const [captureDraft, setCaptureDraft] = useState(captureCapturedAtLoad);
   const [editingItem, setEditingItem] = useState<SavedItemWithCategories | null>(null);
-  const [showForm, setShowForm] = useState(false);
+  const [showForm, setShowForm] = useState(Boolean(captureCapturedAtLoad));
+  const [showQuickSave, setShowQuickSave] = useState(false);
   const [showManager, setShowManager] = useState(false);
   const [showTagManager, setShowTagManager] = useState(false);
   const [showCategoryCreator, setShowCategoryCreator] = useState(false);
@@ -73,7 +78,7 @@ export function LibraryPage() {
     function focusSearch(event: KeyboardEvent) {
       const target = event.target;
       const isEditing = target instanceof HTMLElement && (
-        target.isContentEditable || target.matches('input, textarea, select, [contenteditable="true"]')
+        target.isContentEditable || target.closest('[role="dialog"]') !== null || target.matches('input, textarea, select, [contenteditable="true"]')
       );
       if ((!event.ctrlKey && !event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k' || isEditing) return;
       const searchInput = searchRef.current;
@@ -181,10 +186,17 @@ export function LibraryPage() {
   const recentItems = useMemo(() => [...visibleItems].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [visibleItems]);
   const heading = isHome ? 'Home' : destination === 'all' ? 'All Resources' : destination === 'favorites' ? 'Favorites' : isArchive ? 'Archive' : isCollections ? 'Collections' : isTags ? 'Tags' : selectedCategory?.name ?? selectedTag?.name ?? 'Your library';
 
+  function clearCaptureDraft() {
+    if (!captureDraft) return;
+    clearQuickSaveCapture();
+    setCaptureDraft(null);
+  }
+
   async function save(input: Parameters<typeof saveItem>[0], options: { addAnother: boolean } = { addAnother: false }) {
     const isUpdate = Boolean(editingItem);
     if (editingItem) await updateItem(editingItem.id, input);
     else await saveItem(input);
+    clearCaptureDraft();
     if (!isUpdate && input.categoryIds[0]) {
       try { window.localStorage.setItem(`retrovault:${session?.user.id ?? 'guest'}:last-collection`, input.categoryIds[0]); } catch { /* The preference is optional. */ }
     }
@@ -295,6 +307,14 @@ export function LibraryPage() {
   }
 
   function closeForm() {
+    clearCaptureDraft();
+    setShowForm(false);
+    setEditingItem(null);
+  }
+
+  function viewDuplicate(item: SavedItemWithCategories) {
+    clearCaptureDraft();
+    setDestination(item.categories[0] ? `category:${item.categories[0].categoryId}` : 'all');
     setShowForm(false);
     setEditingItem(null);
   }
@@ -367,6 +387,7 @@ export function LibraryPage() {
           </div>
           <div className="topbar-actions">
             <button className="primary-button add-button" onClick={() => setShowForm(true)} type="button"><span aria-hidden="true">+</span> Add resource</button>
+            <button className="topbar-icon-button quick-save-open" aria-label="Set up Quick Save" data-tooltip="Set up Quick Save" onClick={() => setShowQuickSave(true)} type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3.5h12v17l-6-3.8-6 3.8z" /><path d="M12 7v6m-3-3h6" /></svg></button>
             <button className="topbar-icon-button" aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`} data-tooltip={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`} onClick={toggleTheme} type="button">
               {theme === 'light' ? <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20.1 15.4A8.2 8.2 0 0 1 8.6 3.9 8.6 8.6 0 1 0 20.1 15.4Z" /></svg> : <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>}
             </button>
@@ -408,7 +429,8 @@ export function LibraryPage() {
         </div>
       </section>
 
-      {showForm ? <div className="modal-backdrop resource-editor-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) requestCloseFormRef.current(); }}><div className="modal-card resource-editor-modal-card" role="dialog" aria-modal="true" aria-labelledby="item-form-title"><ItemForm key={editingItem?.id ?? 'new-resource'} categories={categories} categoryCounts={categoryCounts} tags={tags} items={items} ownerId={session?.user.id} explicitCategoryId={editingItem ? null : categoryId} requestCloseRef={requestCloseFormRef} initialItem={editingItem ?? undefined} onSave={save} onCreateCategory={addCategory} onCreateTag={addTag} onEditDuplicate={(item) => { setEditingItem(item); setShowForm(true); }} onViewDuplicate={(item) => { setDestination(item.categories[0] ? `category:${item.categories[0].categoryId}` : 'all'); setShowForm(false); setEditingItem(null); }} onCancel={closeForm} /></div></div> : null}
+      {showForm ? <div className="modal-backdrop resource-editor-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) requestCloseFormRef.current(); }}><div className="modal-card resource-editor-modal-card" role="dialog" aria-modal="true" aria-labelledby="item-form-title"><ItemForm key={editingItem?.id ?? 'new-resource'} categories={categories} categoryCounts={categoryCounts} tags={tags} items={items} ownerId={session?.user.id} explicitCategoryId={editingItem ? null : categoryId} capturedUrl={editingItem ? undefined : captureDraft?.url} capturedTitle={editingItem ? undefined : captureDraft?.title} captureError={editingItem ? undefined : captureDraft?.error} requestCloseRef={requestCloseFormRef} initialItem={editingItem ?? undefined} onSave={save} onCreateCategory={addCategory} onCreateTag={addTag} onEditDuplicate={(item) => { setEditingItem(item); setShowForm(true); }} onViewDuplicate={viewDuplicate} onCancel={closeForm} /></div></div> : null}
+      {showQuickSave ? <QuickSaveDialog bookmarklet={buildQuickSaveBookmarklet(window.location.origin)} onClose={() => setShowQuickSave(false)} /> : null}
       {showCategoryCreator ? <CategoryCreateDialog onCreate={addCategory} onCreated={() => selectDestination('collections')} onClose={() => setShowCategoryCreator(false)} /> : null}
       {showTagCreator ? <TagCreateDialog onCreate={addTag} onCreated={() => selectDestination('tags')} onClose={() => setShowTagCreator(false)} /> : null}
       {showManager ? <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowManager(false); }}><div className="modal-card" role="dialog" aria-modal="true" aria-label="Manage collections"><CategoryManager categories={categories} onRename={changeCategoryName} onDelete={removeCategory} onClose={() => setShowManager(false)} /></div></div> : null}
