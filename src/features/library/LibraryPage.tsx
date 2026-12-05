@@ -40,6 +40,8 @@ import { createVaultBackup, restoreVaultBackup } from '../backup/backupService';
 import { downloadVaultBackup } from '../backup/downloadBackup';
 import type { VaultBackup } from '../backup/backupFormat';
 import type { RestoreSummary } from '../backup/backupService';
+import { DuplicateReviewPage, type ArchiveCopiesResult } from '../duplicates/DuplicateReviewPage';
+import { findDuplicateGroups } from '../duplicates/duplicateCandidates';
 
 export function LibraryPage() {
   const { signOut, session } = useAuth();
@@ -149,6 +151,7 @@ export function LibraryPage() {
   const isCollections = destination === 'collections';
   const isTags = destination === 'tags';
   const isBackup = destination === 'backup';
+  const isDuplicates = destination === 'duplicates';
   const categoryCounts = useMemo(() => {
     const counts = new Map<string, number>(categories.map((category) => [category.id, 0] as const));
     for (const item of items) {
@@ -178,6 +181,7 @@ export function LibraryPage() {
     return counts;
   }, [categories, items]);
   const activeItems = useMemo(() => items.filter((item) => !item.archivedAt), [items]);
+  const duplicateGroups = useMemo(() => findDuplicateGroups(activeItems), [activeItems]);
   const quickAccessItems = useMemo(() => activeItems.filter((item) => item.isQuickAccess), [activeItems]);
   const effectiveResourceCollectionFilter = resourceCollectionFilter !== 'all' && resourceCollectionFilter !== 'none' && !categories.some((category) => category.id === resourceCollectionFilter) ? 'all' : resourceCollectionFilter;
   const effectiveResourceTagFilter = resourceTagFilter !== 'all' && !tags.some((tag) => tag.id === resourceTagFilter) ? 'all' : resourceTagFilter;
@@ -194,7 +198,7 @@ export function LibraryPage() {
     return isAllResources ? sortItems(filtered, resourceSort) : filtered;
   }, [collectionFilterId, destination, effectiveResourceCollectionFilter, isAllResources, isArchive, isQueue, items, query, queueFilter, resourceFavoritesOnly, resourceSort, tagFilterId]);
   const recentItems = useMemo(() => [...visibleItems].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [visibleItems]);
-  const heading = isHome ? 'Home' : destination === 'all' ? 'All Resources' : destination === 'favorites' ? 'Favorites' : isArchive ? 'Archive' : isCollections ? 'Collections' : isTags ? 'Tags' : isBackup ? 'Backup & Restore' : selectedCategory?.name ?? selectedTag?.name ?? 'Your library';
+  const heading = isHome ? 'Home' : destination === 'all' ? 'All Resources' : destination === 'favorites' ? 'Favorites' : isArchive ? 'Archive' : isCollections ? 'Collections' : isTags ? 'Tags' : isBackup ? 'Backup & Restore' : isDuplicates ? 'Duplicate Review' : selectedCategory?.name ?? selectedTag?.name ?? 'Your library';
 
   function clearCaptureDraft() {
     if (!captureDraft) return;
@@ -361,6 +365,31 @@ export function LibraryPage() {
     catch (caught) { setError(caught instanceof Error ? caught.message : 'Archive status could not be updated.'); }
   }
 
+  async function archiveDuplicateCopies(ids: string[]): Promise<ArchiveCopiesResult> {
+    const result: ArchiveCopiesResult = { archivedIds: [], failures: [] };
+    for (const id of ids) {
+      try {
+        await setItemArchived(id, true);
+        result.archivedIds.push(id);
+      } catch (caught) {
+        result.failures.push({ id, message: caught instanceof Error ? caught.message : 'This link could not be archived.' });
+      }
+    }
+    try { await refresh(); }
+    catch { setError('The archive action finished, but the library could not refresh. Reload the page to see the latest results.'); }
+    if (result.archivedIds.length) {
+      const count = result.archivedIds.length;
+      notify({
+        id: `duplicate-review-archive-${++resourceAlertSequence.current}`,
+        variant: result.failures.length ? 'error' : 'success',
+        title: result.failures.length ? 'SOME COPIES ARCHIVED' : 'COPIES ARCHIVED',
+        message: `${count} ${count === 1 ? 'link was' : 'links were'} moved to Archive.`,
+        autoDismissMs: 2600,
+      });
+    }
+    return result;
+  }
+
   async function exportBackup() {
     setExportingBackup(true);
     try {
@@ -418,7 +447,7 @@ export function LibraryPage() {
           <svg aria-hidden="true" viewBox="0 0 64 64"><path d="M7 18h19l6 6h25v29H7z" /><path d="M14 12h19l5 6h20v29" /></svg>
           <span className="brand-name">RetroVault</span><span className="brand-subtitle">YOUR PRIVATE LIBRARY</span>
         </a>
-        <CategoryNav categories={categories} tags={tags} categoryCounts={categoryCounts} tagCounts={tagCounts} resourceCount={activeItems.length} collectionCount={categories.length} tagTotalCount={tags.length} favoriteCount={activeItems.filter((item) => item.isFavorite).length} archivedCount={items.length - activeItems.length} userId={session?.user.id} destination={destination} onSelect={selectDestination} onToggleCategoryPin={changeCategoryPin} onToggleTagPin={changeTagPin} onRequestCreateCategory={() => setShowCategoryCreator(true)} onRequestCreateTag={() => setShowTagCreator(true)} onManage={() => setShowLibraryManager(true)} onBackup={() => selectDestination('backup')} />
+        <CategoryNav categories={categories} tags={tags} categoryCounts={categoryCounts} tagCounts={tagCounts} resourceCount={activeItems.length} collectionCount={categories.length} tagTotalCount={tags.length} favoriteCount={activeItems.filter((item) => item.isFavorite).length} archivedCount={items.length - activeItems.length} duplicateGroupCount={duplicateGroups.length} userId={session?.user.id} destination={destination} onSelect={selectDestination} onToggleCategoryPin={changeCategoryPin} onToggleTagPin={changeTagPin} onRequestCreateCategory={() => setShowCategoryCreator(true)} onRequestCreateTag={() => setShowTagCreator(true)} onManage={() => setShowLibraryManager(true)} onBackup={() => selectDestination('backup')} onDuplicates={() => selectDestination('duplicates')} />
         <div className="sidebar-footer"><span className="privacy-mark">Private library</span></div>
         <div className="sidebar-checkerboard" aria-hidden="true" />
       </aside>
@@ -441,7 +470,7 @@ export function LibraryPage() {
 
         <div className="library-content" id="library-content" tabIndex={-1}>
           <div className={`library-heading-row${isHome ? ' home-heading' : ''}${isCollections ? ' collections-heading' : ''}${isTags ? ' tags-heading' : ''}`}>
-            <div><h1>{isHome ? 'Your library at a glance' : heading}</h1><p className="library-subtitle">{isHome ? 'Your saved links, queues, and collections in one place.' : isArchive ? 'Archived resources stay here until you restore them.' : isCollections ? 'Browse your collections and pick up where you left off.' : isBackup ? 'Keep a portable copy of your private library.' : 'A place for the things you want to come back to.'}</p></div>
+            <div><h1>{isHome ? 'Your library at a glance' : heading}</h1><p className="library-subtitle">{isHome ? 'Your saved links, queues, and collections in one place.' : isArchive ? 'Archived resources stay here until you restore them.' : isCollections ? 'Browse your collections and pick up where you left off.' : isBackup ? 'Keep a portable copy of your private library.' : isDuplicates ? 'Review repeated links and archive the copies you no longer need.' : 'A place for the things you want to come back to.'}</p></div>
             <div className="page-heading-tools">
               {isCollections ? <button className="primary-button heading-add-card" aria-label="Add collection" onClick={() => setShowCategoryCreator(true)} type="button"><span className="heading-add-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7.5h7l2 2H21v10H3z" /><path d="M12 12.5v5M9.5 15h5" /></svg></span><span className="heading-add-copy"><strong>Add collection</strong><small>Create a new category</small></span></button> : null}
               {isTags ? <button className="primary-button heading-add-card" aria-label="Add tag" onClick={() => setShowTagCreator(true)} type="button"><span className="heading-add-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m20 13-7 7L3 10V4h6z" /><circle cx="7.5" cy="7.5" r="1" /><path d="M15.5 5.5v5M13 8h5" /></svg></span><span className="heading-add-copy"><strong>Add tag</strong><small>Create a new tag</small></span></button> : null}
@@ -464,7 +493,7 @@ export function LibraryPage() {
                 <section className="rail-card home-collections-card"><div className="rail-card-heading"><h2>Collections</h2><button onClick={() => selectDestination('collections')} type="button">Browse</button></div>{categories.filter((category) => category.purpose === null).slice(0, 6).map((category) => <button className="rail-link" key={category.id} onClick={() => selectDestination(`category:${category.id}`)} type="button"><span>{category.name}</span><strong>{categoryCounts.get(category.id) ?? 0}</strong></button>)}{!categories.some((category) => category.purpose === null) ? <p className="rail-empty">Create a collection while adding a resource.</p> : null}</section>
               </aside>
             </div>
-          </> : isBackup ? <BackupPage accountEmail={session?.user.email} exporting={exportingBackup} importing={importingBackup} onExport={exportBackup} onRestore={importBackup} /> : isCollections || isTags ? <section className="collection-overview" aria-label={isTags ? 'Your tags' : 'Your collections'}>{isCollections ? categories.map(collectionCard) : tags.map(tagCard)}{isTags ? <button className="collection-create-card" onClick={() => setShowTagManager(true)} type="button">Manage tags</button> : <button className="collection-create-card" onClick={() => setShowManager(true)} type="button">Manage collections</button>}</section> : <section className="library-primary full-resource-list" aria-label={heading}>
+          </> : isBackup ? <BackupPage accountEmail={session?.user.email} exporting={exportingBackup} importing={importingBackup} onExport={exportBackup} onRestore={importBackup} /> : isDuplicates ? <DuplicateReviewPage groups={duplicateGroups} onArchiveCopies={archiveDuplicateCopies} /> : isCollections || isTags ? <section className="collection-overview" aria-label={isTags ? 'Your tags' : 'Your collections'}>{isCollections ? categories.map(collectionCard) : tags.map(tagCard)}{isTags ? <button className="collection-create-card" onClick={() => setShowTagManager(true)} type="button">Manage tags</button> : <button className="collection-create-card" onClick={() => setShowManager(true)} type="button">Manage collections</button>}</section> : <section className="library-primary full-resource-list" aria-label={heading}>
             {isAllResources ? <ResourceBrowseControls categories={categories} tags={tags} sort={resourceSort} collectionId={effectiveResourceCollectionFilter} tagId={effectiveResourceTagFilter} favoritesOnly={resourceFavoritesOnly} onSortChange={setResourceSort} onCollectionChange={setResourceCollectionFilter} onTagChange={setResourceTagFilter} onFavoritesChange={setResourceFavoritesOnly} onClearFilters={clearResourceBrowseFilters} /> : null}
             <div className="results-heading"><h2>{isQueue ? queueFilter === 'active' ? 'Still to go' : 'Completed' : selectedTag ? `Tagged ${selectedTag.name}` : isArchive ? 'Archived resources' : heading}</h2><span className="item-count">{visibleItems.length} {visibleItems.length === 1 ? 'item' : 'items'}</span></div>
             {isQueue ? <div className="queue-filters" role="group" aria-label={(selectedCategory?.name ?? 'Queue') + ' items'}><button aria-pressed={queueFilter === 'active'} onClick={() => setQueueFilter('active')} type="button">To {selectedCategory?.purpose === 'watch_later' ? 'watch' : 'read'}</button><button aria-pressed={queueFilter === 'completed'} onClick={() => setQueueFilter('completed')} type="button">{selectedCategory?.purpose === 'watch_later' ? 'Watched' : 'Read'}</button></div> : null}

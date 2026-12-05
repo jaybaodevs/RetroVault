@@ -375,11 +375,14 @@ export async function setItemFavorite(id: string, favorite: boolean): Promise<vo
 }
 
 export async function setItemArchived(id: string, archived: boolean, archivedAt?: string): Promise<void> {
-  const { error } = await getSupabaseClient()
+  const { data, error } = await getSupabaseClient()
     .from('saved_items')
     .update({ archived_at: archived ? archivedAt ?? new Date().toISOString() : null, updated_at: new Date().toISOString() })
-    .eq('id', id);
+    .eq('id', id)
+    .select('id')
+    .maybeSingle();
   if (error) throw new Error(error.message);
+  if (!data) throw new Error('The saved link could not be found or its archive status could not be updated.');
 }
 
 export async function deleteItem(id: string): Promise<void> {

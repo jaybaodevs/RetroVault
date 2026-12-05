@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Category } from '../categories/categoryService';
 import type { Tag } from '../tags/tagService';
 
-export type LibraryDestination = 'home' | 'all' | 'collections' | 'tags' | 'favorites' | 'archive' | 'backup' | `category:${string}` | `tag:${string}`;
+export type LibraryDestination = 'home' | 'all' | 'collections' | 'tags' | 'favorites' | 'archive' | 'backup' | 'duplicates' | `category:${string}` | `tag:${string}`;
 
 type CategoryNavProps = {
   categories: Category[];
@@ -15,6 +15,7 @@ type CategoryNavProps = {
   favoriteCount: number;
   archivedCount: number;
   userId?: string;
+  duplicateGroupCount?: number;
   destination: LibraryDestination;
   onSelect(destination: LibraryDestination): void;
   onToggleCategoryPin?(id: string, isPinned: boolean): Promise<boolean>;
@@ -23,6 +24,7 @@ type CategoryNavProps = {
   onRequestCreateTag(): void;
   onManage(): void;
   onBackup?(): void;
+  onDuplicates?(): void;
 };
 
 const navItems = [
@@ -90,7 +92,7 @@ function revealDestination(list: HTMLDivElement | null, destination: string) {
   else if (rowBounds.bottom > listBounds.bottom) list.scrollTop += rowBounds.bottom - listBounds.bottom;
 }
 
-export function CategoryNav({ categories, tags, categoryCounts, tagCounts, resourceCount, collectionCount, tagTotalCount, favoriteCount, archivedCount, userId, destination, onSelect, onToggleCategoryPin, onToggleTagPin, onRequestCreateCategory, onRequestCreateTag, onManage, onBackup }: CategoryNavProps) {
+export function CategoryNav({ categories, tags, categoryCounts, tagCounts, resourceCount, collectionCount, tagTotalCount, favoriteCount, archivedCount, userId, duplicateGroupCount = 0, destination, onSelect, onToggleCategoryPin, onToggleTagPin, onRequestCreateCategory, onRequestCreateTag, onManage, onBackup, onDuplicates }: CategoryNavProps) {
   const addCollectionRef = useRef<HTMLButtonElement>(null);
   const addTagRef = useRef<HTMLButtonElement>(null);
   const [pinnedCollapsed, togglePinnedCollapsed] = useCollapsedPreference(userId, 'pinned');
@@ -175,6 +177,7 @@ export function CategoryNav({ categories, tags, categoryCounts, tagCounts, resou
       <div className="sidebar-tools-links">
         <button className="category-manage-link library-manager-link" onClick={onManage} type="button"><svg className="category-nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2.5 8h7l1.5 2H14v9H2.5z" /><path d="m17.5 3 4 4-4 4-4-4z" /><circle cx="17.5" cy="7" r=".6" /></svg><span>Manage collections &amp; tags</span></button>
         <button className={`category-manage-link${destination === 'backup' ? ' is-selected' : ''}`} aria-current={destination === 'backup' ? 'page' : undefined} onClick={() => onBackup?.()} type="button"><svg className="category-nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h12l3 3v13H4V4z" /><path d="M8 4v6h8V4M8 20v-6h8v6" /></svg><span>Backup &amp; Restore</span></button>
+        <button className={`category-manage-link duplicate-review-link${destination === 'duplicates' ? ' is-selected' : ''}`} aria-current={destination === 'duplicates' ? 'page' : undefined} onClick={() => onDuplicates?.()} type="button"><svg className="category-nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5h12v15H8z" /><path d="M4 16V3h12" /><path d="M11 10h6M11 14h6" /></svg><span>Duplicate review</span><span className="category-count" aria-label={`${duplicateGroupCount} possible duplicate groups`}>{duplicateGroupCount}</span></button>
       </div>
     </nav>
   );
