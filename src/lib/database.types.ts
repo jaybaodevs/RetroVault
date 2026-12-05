@@ -44,6 +44,7 @@ type TagRow = {
   id: string;
   owner_id: string;
   name: string;
+  is_pinned: boolean;
   created_at: string;
 };
 
@@ -121,10 +122,12 @@ export type Database = {
           id?: string;
           owner_id: string;
           name: string;
+          is_pinned?: boolean;
           created_at?: string;
         };
         Update: {
           name?: string;
+          is_pinned?: boolean;
         };
         Relationships: [];
       };

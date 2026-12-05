@@ -14,13 +14,16 @@ function renderNav(overrides: Partial<Parameters<typeof CategoryNav>[0]> = {}) {
     tags={[]}
     categoryCounts={new Map()}
     tagCounts={new Map()}
+    resourceCount={0}
+    collectionCount={categories.length}
+    tagTotalCount={0}
     favoriteCount={0}
     archivedCount={0}
     destination="home"
     onSelect={vi.fn()}
     onToggleCategoryPin={vi.fn().mockResolvedValue(true)}
     onRequestCreateCategory={vi.fn()}
-    onCreateTag={vi.fn().mockResolvedValue({ id: 'tag', ownerId: 'owner', name: 'Tag', createdAt: '' })}
+    onRequestCreateTag={vi.fn()}
     onManage={vi.fn()}
     {...overrides}
   />);
@@ -72,14 +75,12 @@ describe('CategoryNav pinned categories', () => {
     expect(document.querySelector('[aria-controls="sidebar-tags-list"]')).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('reopens tags when Add tag is used while the section is collapsed', () => {
-    renderNav({ userId: 'owner' });
-    const tagsToggle = document.querySelector('[aria-controls="sidebar-tags-list"]') as HTMLButtonElement;
-
-    fireEvent.click(tagsToggle);
+  it('requests the new-tag dialog when Add tag is used', () => {
+    const onRequestCreateTag = vi.fn();
+    renderNav({ onRequestCreateTag });
     fireEvent.click(screen.getByRole('button', { name: 'Add tag' }));
 
-    expect(tagsToggle).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('textbox', { name: 'New tag name' })).toBeInTheDocument();
+    expect(onRequestCreateTag).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('textbox', { name: 'New tag name' })).not.toBeInTheDocument();
   });
 });

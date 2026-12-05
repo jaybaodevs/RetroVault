@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Category } from '../categories/categoryService';
 import type { Tag } from '../tags/tagService';
 
@@ -9,15 +9,18 @@ type CategoryNavProps = {
   tags: Tag[];
   categoryCounts: ReadonlyMap<string, number>;
   tagCounts: ReadonlyMap<string, number>;
+  resourceCount: number;
+  collectionCount: number;
+  tagTotalCount: number;
   favoriteCount: number;
   archivedCount: number;
   userId?: string;
   destination: LibraryDestination;
-  tagCreateRequest?: number;
   onSelect(destination: LibraryDestination): void;
   onToggleCategoryPin?(id: string, isPinned: boolean): Promise<boolean>;
+  onToggleTagPin?(id: string, isPinned: boolean): Promise<boolean>;
   onRequestCreateCategory(): void;
-  onCreateTag(name: string): Promise<Tag>;
+  onRequestCreateTag(): void;
   onManage(): void;
 };
 
@@ -86,57 +89,30 @@ function revealDestination(list: HTMLDivElement | null, destination: string) {
   else if (rowBounds.bottom > listBounds.bottom) list.scrollTop += rowBounds.bottom - listBounds.bottom;
 }
 
-export function CategoryNav({ categories, tags, categoryCounts, tagCounts, favoriteCount, archivedCount, userId, destination, tagCreateRequest = 0, onSelect, onToggleCategoryPin, onRequestCreateCategory, onCreateTag, onManage }: CategoryNavProps) {
-  const [adding, setAdding] = useState<'tag' | null>(null);
-  const [name, setName] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const handledTagCreateRequest = useRef(0);
+export function CategoryNav({ categories, tags, categoryCounts, tagCounts, resourceCount, collectionCount, tagTotalCount, favoriteCount, archivedCount, userId, destination, onSelect, onToggleCategoryPin, onToggleTagPin, onRequestCreateCategory, onRequestCreateTag, onManage }: CategoryNavProps) {
   const addCollectionRef = useRef<HTMLButtonElement>(null);
+  const addTagRef = useRef<HTMLButtonElement>(null);
   const [pinnedCollapsed, togglePinnedCollapsed] = useCollapsedPreference(userId, 'pinned');
   const [tagsCollapsed, toggleTagsCollapsed] = useCollapsedPreference(userId, 'tags');
   const pinnedList = useScrollEdges(categories.filter((category) => category.isPinned).length);
-  const tagList = useScrollEdges(tags.length);
+  const pinnedTags = tags.filter((tag) => tag.isPinned);
+  const tagList = useScrollEdges(pinnedTags.length);
   const pinnedCount = categories.filter((category) => category.isPinned).length;
-  const requestAddTag = useCallback(() => {
-    if (tagsCollapsed) toggleTagsCollapsed();
-    setAdding('tag');
-    setError('');
-  }, [tagsCollapsed, toggleTagsCollapsed]);
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const value = name.trim();
-    if (!value) return;
-    setBusy(true);
-    setError('');
-    try {
-      if (adding === 'tag') await onCreateTag(value);
-      setName('');
-      setAdding(null);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not create it.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
   useEffect(() => {
     if (destination.startsWith('category:') && !pinnedCollapsed) revealDestination(pinnedList.listRef.current, destination);
     if (destination.startsWith('tag:') && !tagsCollapsed) revealDestination(tagList.listRef.current, destination);
-  }, [destination, pinnedCollapsed, tagsCollapsed, pinnedCount, tags.length, pinnedList.listRef, tagList.listRef]);
-
-  useEffect(() => {
-    if (tagCreateRequest === handledTagCreateRequest.current) return;
-    handledTagCreateRequest.current = tagCreateRequest;
-    if (tagCreateRequest) requestAddTag();
-  }, [tagCreateRequest, requestAddTag]);
+  }, [destination, pinnedCollapsed, tagsCollapsed, pinnedCount, pinnedTags.length, pinnedList.listRef, tagList.listRef]);
 
   return (
     <nav className="category-nav" aria-label="Your library">
       <div className="primary-nav-links">
         {navItems.map((item) => {
-          const count = item.destination === 'favorites' ? favoriteCount : item.destination === 'archive' ? archivedCount : undefined;
+          const count = item.destination === 'home' ? undefined
+            : item.destination === 'all' ? resourceCount
+            : item.destination === 'collections' ? collectionCount
+              : item.destination === 'tags' ? tagTotalCount
+                : item.destination === 'favorites' ? favoriteCount
+                  : archivedCount;
           return <button className={`category-link${destination === item.destination ? ' is-selected' : ''}`} aria-current={destination === item.destination ? 'page' : undefined} key={item.destination} onClick={() => onSelect(item.destination)} type="button">
             <svg className="category-nav-icon" aria-hidden="true" viewBox="0 0 24 24">{item.icon}</svg><span>{item.label}</span>{count !== undefined ? <span className="category-count">{count}</span> : null}
           </button>;
@@ -171,22 +147,23 @@ export function CategoryNav({ categories, tags, categoryCounts, tagCounts, favor
         </div>
       </section>
 
-      <section className="sidebar-section tags-section" aria-label="Tags">
+      <section className="sidebar-section tags-section" aria-label="Pinned tags">
         <div className="category-nav-heading">
           <button className="sidebar-section-toggle" aria-expanded={!tagsCollapsed} aria-controls="sidebar-tags-list" onClick={toggleTagsCollapsed} type="button">
-            <svg className="sidebar-section-chevron" aria-hidden="true" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5" /></svg><h2>Tags</h2><span className="pinned-category-limit" aria-label={`${tags.length} tags`}>{tags.length}</span>
+            <svg className="sidebar-section-chevron" aria-hidden="true" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5" /></svg><h2>Pinned tags</h2><span className="pinned-category-limit" aria-label={`${pinnedTags.length} pinned tags`}>{pinnedTags.length}</span>
           </button>
-          <button className="add-category-button" aria-label="Add tag" data-tooltip="Add tag" onClick={requestAddTag} type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg></button>
+          <button ref={addTagRef} className="add-category-button" aria-label="Add tag" data-tooltip="Add tag" onClick={onRequestCreateTag} type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg></button>
         </div>
-        <div className={`sidebar-section-content${tagsCollapsed ? ' is-collapsed' : ''}${tags.length > 1 ? ' has-list-items' : ''}`}>
+        <div className={`sidebar-section-content${tagsCollapsed ? ' is-collapsed' : ''}${pinnedTags.length > 1 ? ' has-list-items' : ''}`}>
           <div className="sidebar-section-inner">
-            {adding === 'tag' ? <form className="sidebar-category-form" onSubmit={(event) => void submit(event)}><label className="visually-hidden" htmlFor="sidebar-new-tag">New tag name</label><input autoFocus id="sidebar-new-tag" maxLength={60} onChange={(event) => setName(event.target.value)} placeholder="e.g. Read this week…" required value={name} /><button className="sidebar-category-submit" aria-label="Save tag" disabled={busy} type="submit">✓</button><button className="sidebar-category-cancel" onClick={() => { setAdding(null); setName(''); }} type="button">Cancel</button></form> : null}
-            {error ? <p className="sidebar-category-error" role="alert">{error}</p> : null}
             <div className="sidebar-scroll-region" data-overflow-top={tagList.edges.top} data-overflow-bottom={tagList.edges.bottom}>
               <div className="sidebar-scroll-list" id="sidebar-tags-list" ref={tagList.listRef} onScroll={tagList.update} role="region" aria-label="Tags list" tabIndex={tagList.edges.top || tagList.edges.bottom ? 0 : undefined} aria-hidden={tagsCollapsed} inert={tagsCollapsed}>
                 <div className="sidebar-list-content tag-list">
-                  {tags.map((tag, index) => <button className={`category-link${destination === `tag:${tag.id}` ? ' is-selected' : ''}`} title={tag.name} aria-current={destination === `tag:${tag.id}` ? 'page' : undefined} data-color-index={index % 5} data-destination={`tag:${tag.id}`} key={tag.id} onClick={() => onSelect(`tag:${tag.id}`)} type="button"><svg className="category-nav-icon tag-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m20 13-7 7L3 10V4h6z" /><circle cx="7.5" cy="7.5" r="1" /></svg><span className="category-name">{tag.name}</span><span className="category-count">{tagCounts.get(tag.id) ?? 0}</span></button>)}
-                  {!tags.length ? <p className="category-empty-hint">No tags yet</p> : null}
+                  {pinnedTags.map((tag, index) => <div className="pinned-category-row" key={tag.id}>
+                    <button className={`category-link${destination === `tag:${tag.id}` ? ' is-selected' : ''}`} title={tag.name} aria-label={`Open tag ${tag.name}`} aria-current={destination === `tag:${tag.id}` ? 'page' : undefined} data-color-index={index % 5} data-destination={`tag:${tag.id}`} onClick={() => onSelect(`tag:${tag.id}`)} type="button"><svg className="category-nav-icon tag-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m20 13-7 7L3 10V4h6z" /><circle cx="7.5" cy="7.5" r="1" /></svg><span className="category-name">{tag.name}</span><span className="category-count">{tagCounts.get(tag.id) ?? 0}</span></button>
+                    <button className="pinned-category-unpin" aria-label={`Unpin ${tag.name} from sidebar`} data-tooltip={`Unpin ${tag.name}`} onClick={async () => { if (await onToggleTagPin?.(tag.id, false)) addTagRef.current?.focus(); }} type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 3h8l-1 6 3 3v2H6v-2l3-3zM12 14v6" /><path d="m4 4 16 16" /></svg></button>
+                  </div>)}
+                  {!pinnedTags.length ? <p className="category-empty-hint">No pinned tags</p> : null}
                 </div>
               </div>
             </div>

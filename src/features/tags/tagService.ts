@@ -7,6 +7,7 @@ export type Tag = {
   id: string;
   ownerId: string;
   name: string;
+  isPinned: boolean;
   createdAt: string;
 };
 
@@ -15,6 +16,7 @@ function mapTag(row: TagRow): Tag {
     id: row.id,
     ownerId: row.owner_id,
     name: row.name,
+    isPinned: row.is_pinned,
     createdAt: row.created_at,
   };
 }
@@ -67,6 +69,18 @@ export async function renameTag(id: string, name: string): Promise<Tag> {
     .single();
 
   if (error) throwTagError(error);
+  return mapTag(data);
+}
+
+export async function setTagPinned(id: string, isPinned: boolean): Promise<Tag> {
+  const { data, error } = await getSupabaseClient()
+    .from('tags')
+    .update({ is_pinned: isPinned })
+    .eq('id', id)
+    .select('*')
+    .single();
+
+  if (error) throw new Error(error.message);
   return mapTag(data);
 }
 

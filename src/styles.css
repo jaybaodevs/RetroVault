@@ -337,6 +337,7 @@ h1 { margin: 0; font-size: clamp(2.3rem, 8vw, 3.6rem); letter-spacing: -.045em; 
 }
 .category-link[aria-current="page"] { font-weight: 700; }
 .primary-nav-links { display: grid; flex: 0 0 auto; gap: 3px; }
+.primary-nav-links .category-count { margin-left: auto; }
 .category-all-link { margin-bottom: 7px; }
 .category-nav-icon { width: 22px; height: 22px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .sidebar-section { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; }

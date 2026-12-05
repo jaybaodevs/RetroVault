@@ -131,9 +131,9 @@ describe('ItemForm', () => {
 
   it('filters, selects, and removes multiple tags', () => {
     const tags = [
-      { id: 'ai', ownerId: 'owner', name: 'AI Skill', createdAt: '' },
-      { id: 'project', ownerId: 'owner', name: 'My Project', createdAt: '' },
-      { id: 'design', ownerId: 'owner', name: 'Design', createdAt: '' },
+      { id: 'ai', ownerId: 'owner', name: 'AI Skill', isPinned: false, createdAt: '' },
+      { id: 'project', ownerId: 'owner', name: 'My Project', isPinned: false, createdAt: '' },
+      { id: 'design', ownerId: 'owner', name: 'Design', isPinned: false, createdAt: '' },
     ];
     renderForm({ categories, tags, onSave: vi.fn(), onCreateCategory: vi.fn(), onCancel: vi.fn() });
     const search = screen.getByRole('combobox', { name: 'Tags Optional · add multiple' });
@@ -151,7 +151,7 @@ describe('ItemForm', () => {
   });
 
   it('does not highlight a tag until the user moves through the options', () => {
-    const tags = [{ id: 'anime', ownerId: 'owner', name: 'Anime', createdAt: '' }];
+    const tags = [{ id: 'anime', ownerId: 'owner', name: 'Anime', isPinned: false, createdAt: '' }];
     renderForm({ categories, tags, onSave: vi.fn(), onCreateCategory: vi.fn(), onCancel: vi.fn() });
     const search = screen.getByRole('combobox', { name: 'Tags Optional · add multiple' });
     fireEvent.click(search);
@@ -161,7 +161,7 @@ describe('ItemForm', () => {
   });
 
   it('closes the tag dropdown when clicking outside it', () => {
-    const tags = [{ id: 'anime', ownerId: 'owner', name: 'Anime', createdAt: '' }];
+    const tags = [{ id: 'anime', ownerId: 'owner', name: 'Anime', isPinned: false, createdAt: '' }];
     renderForm({ categories, tags, onSave: vi.fn(), onCreateCategory: vi.fn(), onCancel: vi.fn() });
     const search = screen.getByRole('combobox', { name: 'Tags Optional · add multiple' });
     fireEvent.click(search);
@@ -179,7 +179,7 @@ describe('ItemForm', () => {
   });
 
   it('offers tag creation directly from the tag dropdown', async () => {
-    const createdTag = { id: 'new-tag', ownerId: 'owner', name: 'New topic', createdAt: '' };
+    const createdTag = { id: 'new-tag', ownerId: 'owner', name: 'New topic', isPinned: false, createdAt: '' };
     const onCreateTag = vi.fn().mockResolvedValue(createdTag);
     renderForm({ categories, onCreateTag, onSave: vi.fn(), onCreateCategory: vi.fn(), onCancel: vi.fn() });
     fireEvent.click(screen.getByRole('combobox', { name: 'Tags Optional · add multiple' }));
