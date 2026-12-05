@@ -26,6 +26,7 @@ type SavedItemRow = {
   url_normalized: string;
   notes: string | null;
   is_favorite: boolean;
+  is_quick_access: boolean;
   archived_at: string | null;
   created_at: string;
   updated_at: string;
@@ -83,6 +84,7 @@ export type Database = {
           url_normalized: string;
           notes?: string | null;
           is_favorite?: boolean;
+          is_quick_access?: boolean;
           archived_at?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -93,6 +95,7 @@ export type Database = {
           url_normalized?: string;
           notes?: string | null;
           is_favorite?: boolean;
+          is_quick_access?: boolean;
           archived_at?: string | null;
           updated_at?: string;
         };

@@ -67,6 +67,8 @@ const itemRow = {
   url: 'https://example.com/recipe',
   url_normalized: 'https://example.com/recipe',
   notes: null,
+  is_favorite: false,
+  is_quick_access: false,
   created_at: '2026-12-03T00:00:00.000Z',
   updated_at: '2026-12-03T00:00:00.000Z',
 };
@@ -143,11 +145,66 @@ describe('itemService', () => {
       url: 'https://example.com/recipe',
       url_normalized: 'https://example.com/recipe',
       notes: null,
+      is_favorite: false,
     });
     expect(builders[1]?.upsert).toHaveBeenCalledWith(
       [{ owner_id: 'user-1', saved_item_id: 'item-1', category_id: 'cat-recipes' }],
       { onConflict: 'saved_item_id,category_id', ignoreDuplicates: true },
     );
+  });
+
+  it('persists the favorite toggle when creating a resource', async () => {
+    queueResults('saved_items', result({ ...itemRow, is_favorite: true }), result({ ...itemRow, is_favorite: true }));
+    queueResults('item_categories', result([]));
+    queueResults('item_tags', result([]));
+
+    const item = await saveItem({ url: itemRow.url, title: 'Recipe', categoryIds: [], isFavorite: true });
+
+    expect(builders[0]?.insert).toHaveBeenCalledWith(expect.objectContaining({ is_favorite: true }));
+    expect(item.isFavorite).toBe(true);
+  });
+
+  it('persists the Quick Access toggle when creating a resource', async () => {
+    queueResults('saved_items', result({ ...itemRow, is_quick_access: true }), result({ ...itemRow, is_quick_access: true }));
+    queueResults('item_categories', result([]));
+    queueResults('item_tags', result([]));
+
+    const item = await saveItem({ url: itemRow.url, title: 'Recipe', categoryIds: [], isQuickAccess: true });
+
+    expect(builders[0]?.insert).toHaveBeenCalledWith(expect.objectContaining({ is_quick_access: true }));
+    expect(item.isQuickAccess).toBe(true);
+  });
+
+  it('persists the Quick Access toggle when updating a resource', async () => {
+    queueResults('saved_items', result({ id: 'item-1' }), result(null), result(itemRow));
+    queueResults('item_categories', result([]), result([]));
+    queueResults('item_tags', result([]), result([]));
+
+    await updateItem('item-1', { url: itemRow.url, title: 'Recipe', categoryIds: [], isQuickAccess: true });
+
+    expect(builders.find((query) => query.update.mock.calls.length > 0)?.update).toHaveBeenCalledWith(expect.objectContaining({ is_quick_access: true }));
+  });
+
+  it('persists the favorite toggle when updating a resource', async () => {
+    queueResults('saved_items', result({ id: 'item-1' }), result(null), result(itemRow));
+    queueResults('item_categories', result([]), result([]));
+    queueResults('item_tags', result([]), result([]));
+
+    await updateItem('item-1', { url: itemRow.url, title: 'Recipe', categoryIds: [], isFavorite: true });
+
+    expect(builders.find((query) => query.update.mock.calls.length > 0)?.update).toHaveBeenCalledWith(expect.objectContaining({ is_favorite: true }));
+  });
+
+  it('preserves an existing favorite when an update omits the favorite field', async () => {
+    queueResults('saved_items', result({ id: 'item-1' }), result(null), result(itemRow));
+    queueResults('item_categories', result([]), result([]));
+    queueResults('item_tags', result([]), result([]));
+
+    await updateItem('item-1', { url: itemRow.url, title: 'Recipe', categoryIds: [] });
+
+    const updatePayload = builders.find((query) => query.update.mock.calls.length > 0)?.update.mock.calls[0]?.[0];
+    expect(updatePayload).not.toHaveProperty('is_favorite');
+    expect(updatePayload).not.toHaveProperty('is_quick_access');
   });
 
   it('reuses a duplicate normalized URL without overwriting saved details', async () => {
@@ -165,7 +222,7 @@ describe('itemService', () => {
       result(existing),
       result(existing),
     );
-    queueResults('item_categories', result(null), result([membership]));
+    queueResults('item_categories', result(null), result(null), result([membership]));
 
     const item = await saveItem({
       url: 'https://EXAMPLE.com:443/recipe',
@@ -202,7 +259,7 @@ describe('itemService', () => {
     });
   });
 
-  it('preserves completion for unchanged categories when editing memberships', async () => {
+  it('reduces a legacy multi-collection resource to its chosen main collection', async () => {
     const oldMemberships = [
       {
         owner_id: 'user-1',
@@ -220,7 +277,6 @@ describe('itemService', () => {
       },
     ];
     const finalMemberships = [
-      oldMemberships[0],
       {
         owner_id: 'user-1',
         saved_item_id: 'item-1',
@@ -242,11 +298,10 @@ describe('itemService', () => {
       url: itemRow.url,
       title: 'Recipe',
       notes: null,
-      categoryIds: ['cat-read', 'cat-recipes'],
+      categoryIds: ['cat-recipes'],
     });
 
-    expect(item.categories.map((category) => category.categoryId)).toEqual(['cat-read', 'cat-recipes']);
-    expect(item.categories[0]?.completedAt).toBe('2026-12-02T00:00:00.000Z');
+    expect(item.categories.map((category) => category.categoryId)).toEqual(['cat-recipes']);
     expect(builders.some((query) => query.delete.mock.calls.length > 0)).toBe(true);
     expect(builders.flatMap((query) => query.insert.mock.calls.map(([payload]) => payload))).toContainEqual([
       { owner_id: 'user-1', saved_item_id: 'item-1', category_id: 'cat-recipes' },

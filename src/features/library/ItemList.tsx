@@ -38,16 +38,17 @@ function ResourceLabels({ item, onSelectTag, className = 'item-tags' }: { item: 
 
 export function ItemList({ variant = 'standard', items, selectedCategoryId, queuePurpose, onEdit, onDelete, onToggleCompletion, onToggleFavorite, onToggleArchive, onSelectTag }: ItemListProps) {
   const isHomeVariant = variant === 'home';
+  const isQueueItem = queuePurpose === 'watch_later' || queuePurpose === 'read_later';
 
   return (
-    <section className={`saved-item-list${isHomeVariant ? ' home-resource-list' : ''}`} aria-label="Saved links">
+    <section className={`saved-item-list${isHomeVariant ? ' home-resource-list' : ''}`} aria-label="Saved links" style={isHomeVariant ? { overflow: 'visible' } : undefined}>
       {items.map((item) => {
         const hostname = new URL(item.url).hostname;
         const displayHostname = hostname.replace(/^www\./, '');
         const siteInitial = displayHostname.charAt(0).toUpperCase();
 
         return (
-          <article className={`saved-item${isHomeVariant ? ' home-resource-row' : ''}`} key={item.id}>
+          <article className={`saved-item${isHomeVariant ? ' home-resource-row' : ''}${isQueueItem ? ' queue-item' : ''}`} key={item.id}>
             {isHomeVariant ? <button className={`icon-button favorite-toggle${item.isFavorite ? ' is-favorite' : ''}`} aria-label={item.isFavorite ? 'Remove from favorites' : 'Add to favorites'} aria-pressed={Boolean(item.isFavorite)} onClick={() => void onToggleFavorite(item)} type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 2.8 5.8 6.4.9-4.6 4.5 1.1 6.3-5.7-3-5.7 3 1.1-6.3-4.6-4.5 6.4-.9z" /></svg></button> : null}
             {isHomeVariant ? <span className="home-site-mark" aria-hidden="true">{siteInitial}</span> : null}
 
@@ -67,9 +68,19 @@ export function ItemList({ variant = 'standard', items, selectedCategoryId, queu
                 <button onClick={(event) => { const menu = event.currentTarget.closest('details'); if (menu) menu.open = false; void onToggleArchive(item); }} type="button">Archive</button>
                 <button className="home-row-delete" onClick={(event) => { const menu = event.currentTarget.closest('details'); if (menu) menu.open = false; onDelete(item); }} type="button">Delete</button>
               </div>
-            </details> : <div className="saved-item-actions">
+            </details> : isQueueItem ? <div className="saved-item-actions queue-item-actions">
+              <CompletionControl completedAt={item.categories.find((category) => category.categoryId === selectedCategoryId)?.completedAt ?? null} completionLabel={queuePurpose === 'watch_later' ? 'watched' : 'read'} onToggle={() => onToggleCompletion(item)} />
               <button className={`icon-button favorite-toggle${item.isFavorite ? ' is-favorite' : ''}`} aria-label={item.isFavorite ? 'Remove from favorites' : 'Add to favorites'} aria-pressed={Boolean(item.isFavorite)} onClick={() => void onToggleFavorite(item)} type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 2.8 5.8 6.4.9-4.6 4.5 1.1 6.3-5.7-3-5.7 3 1.1-6.3-4.6-4.5 6.4-.9z" /></svg></button>
-              {queuePurpose === 'watch_later' || queuePurpose === 'read_later' ? <CompletionControl completedAt={item.categories.find((category) => category.categoryId === selectedCategoryId)?.completedAt ?? null} completionLabel={queuePurpose === 'watch_later' ? 'watched' : 'read'} onToggle={() => onToggleCompletion(item)} /> : null}
+              <details className="home-row-menu queue-item-menu">
+                <summary aria-label={`More actions for ${item.title}`}><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="19" cy="12" r="1.5" /></svg></summary>
+                <div className="home-row-menu-panel">
+                  <button onClick={(event) => { const menu = event.currentTarget.closest('details'); if (menu) menu.open = false; onEdit(item); }} type="button">Edit</button>
+                  <button onClick={(event) => { const menu = event.currentTarget.closest('details'); if (menu) menu.open = false; void onToggleArchive(item); }} type="button">Archive</button>
+                  <button className="home-row-delete" onClick={(event) => { const menu = event.currentTarget.closest('details'); if (menu) menu.open = false; onDelete(item); }} type="button">Delete</button>
+                </div>
+              </details>
+            </div> : <div className="saved-item-actions">
+              <button className={`icon-button favorite-toggle${item.isFavorite ? ' is-favorite' : ''}`} aria-label={item.isFavorite ? 'Remove from favorites' : 'Add to favorites'} aria-pressed={Boolean(item.isFavorite)} onClick={() => void onToggleFavorite(item)} type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 2.8 5.8 6.4.9-4.6 4.5 1.1 6.3-5.7-3-5.7 3 1.1-6.3-4.6-4.5 6.4-.9z" /></svg></button>
               <button className="small-button quiet-button" onClick={() => onEdit(item)} type="button">Edit</button>
               <button className="small-button quiet-button" onClick={() => void onToggleArchive(item)} type="button">{item.archivedAt ? 'Restore' : 'Archive'}</button>
               <button className="small-button quiet-button" onClick={() => onDelete(item)} type="button">Delete</button>

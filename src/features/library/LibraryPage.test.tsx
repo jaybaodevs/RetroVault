@@ -18,7 +18,7 @@ const { service, signOut } = vi.hoisted(() => ({
 vi.mock('../auth/useAuth', () => ({ useAuth: () => ({ signOut }) }));
 vi.mock('../categories/categoryService', () => ({
   createCategory: vi.fn(), deleteCategory: vi.fn(), ensureDefaultCategories: service.ensureDefaultCategories,
-  listCategories: service.listCategories, MAX_PINNED_CATEGORIES: 5, renameCategory: vi.fn(), setCategoryPinned: service.setCategoryPinned,
+  listCategories: service.listCategories, renameCategory: vi.fn(), setCategoryPinned: service.setCategoryPinned,
 }));
 vi.mock('../items/itemService', () => ({ deleteItem: vi.fn(), listItems: service.listItems, saveItem: vi.fn(), setCategoryCompletion: vi.fn(), updateItem: vi.fn() }));
 vi.mock('../tags/tagService', () => ({
@@ -30,6 +30,7 @@ const recipes = { id: 'recipes', ownerId: 'user', name: 'Recipes', purpose: null
 const watch = { id: 'watch', ownerId: 'user', name: 'Watch Later', purpose: 'watch_later', isPinned: false, createdAt: '', updatedAt: '' };
 const item = {
   id: 'item', ownerId: 'user', title: 'Weeknight soup', url: 'https://food.example/soup', notes: 'Try this soon', createdAt: '', updatedAt: '',
+  isQuickAccess: true,
   categories: [{ categoryId: 'recipes', categoryName: 'Recipes', categoryPurpose: null, completedAt: null }],
 };
 
@@ -65,6 +66,13 @@ describe('LibraryPage', () => {
     expect(screen.getByRole('heading', { name: 'No links found' })).toBeInTheDocument();
   });
 
+  it('shows pinned resources in the Home Quick Access area', async () => {
+    renderLibrary();
+    const quickAccess = await screen.findByRole('complementary', { name: 'Quick access' });
+    expect(within(quickAccess).getByRole('link', { name: 'Weeknight soup' })).toHaveAttribute('href', item.url);
+    expect(within(quickAccess).getByText('Pinned links')).toBeInTheDocument();
+  });
+
   it('groups search and actions in the top bar and keeps sidebar controls unique', async () => {
     renderLibrary();
     await screen.findByRole('heading', { name: 'Your library at a glance' });
@@ -81,7 +89,7 @@ describe('LibraryPage', () => {
     expect(sidebar).toHaveTextContent('Private library');
 
     fireEvent.click(within(topbar).getByRole('button', { name: 'Add resource' }));
-    expect(await screen.findByRole('dialog', { name: 'Save a link' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: /save a link/i })).toBeInTheDocument();
   });
 
   it.each([
@@ -94,7 +102,7 @@ describe('LibraryPage', () => {
     expect(search).toHaveFocus();
 
     fireEvent.click(screen.getByRole('button', { name: 'Add resource' }));
-    const url = await screen.findByLabelText('Link *');
+    const url = await screen.findByLabelText(/Link/);
     url.focus();
     fireEvent.keyDown(url, { key: 'k', ctrlKey: true });
     expect(url).toHaveFocus();
@@ -127,7 +135,7 @@ describe('LibraryPage', () => {
     expect(screen.getByRole('heading', { name: 'Collections' })).toBeInTheDocument();
   });
 
-  it('caps pinned collections at five while keeping unpin available', async () => {
+  it('allows more than five collections to be pinned', async () => {
     const pinned = Array.from({ length: 5 }, (_, index) => ({
       ...recipes,
       id: `pinned-${index}`,
@@ -135,17 +143,20 @@ describe('LibraryPage', () => {
       isPinned: true,
     }));
     const unpinned = { ...recipes, id: 'sixth', name: 'Sixth collection' };
+    service.setCategoryPinned.mockResolvedValue({ ...unpinned, isPinned: true });
     service.ensureDefaultCategories.mockResolvedValue([watch, ...pinned, unpinned]);
     service.listCategories.mockResolvedValue([watch, ...pinned, unpinned]);
     renderLibrary();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Collections' }));
 
-    expect(await screen.findByText('5 of 5 sidebar spots used. Unpin a collection to pin another.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Pin Sixth collection to sidebar' })).toBeDisabled();
+    const pinButton = screen.getByRole('button', { name: 'Pin Sixth collection to sidebar' });
+    expect(pinButton).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Unpin Pinned 1 from sidebar' })).toBeEnabled();
-    expect(screen.getByRole('navigation', { name: 'Your library' })).toHaveTextContent('5/5');
-    expect(service.setCategoryPinned).not.toHaveBeenCalled();
+    fireEvent.click(pinButton);
+    await waitFor(() => expect(service.setCategoryPinned).toHaveBeenCalledWith('sixth', true));
+    expect(await screen.findByRole('button', { name: 'Unpin Sixth collection from sidebar' })).toBeEnabled();
+    expect(screen.getByRole('navigation', { name: 'Your library' })).toHaveTextContent('6');
   });
 
   it('asks before signing out and leaves the session alone when cancelled', async () => {

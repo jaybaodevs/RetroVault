@@ -14,7 +14,7 @@ select throws_ok($$delete from public.saved_items$$, '42501', null, 'anon cannot
 set local role authenticated;
 set local request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
 select results_eq(
-  $$insert into public.saved_items (id, owner_id, title, url, notes) values ('55555555-5555-5555-5555-555555555555', '11111111-1111-1111-1111-111111111111', 'Recipe', 'https://example.com/recipe', 'Sauce notes') returning title$$,
+  $$insert into public.saved_items (id, owner_id, title, url, notes, is_favorite, is_quick_access) values ('55555555-5555-5555-5555-555555555555', '11111111-1111-1111-1111-111111111111', 'Recipe', 'https://example.com/recipe', 'Sauce notes', true, true) returning title$$,
   array['Recipe'],
   'an owner creates a saved item'
 );

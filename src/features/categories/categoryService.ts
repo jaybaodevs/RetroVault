@@ -1,8 +1,6 @@
 import type { CategoryPurpose, Database } from '../../lib/database.types';
 import { getSupabaseClient } from '../../lib/supabase';
 
-export const MAX_PINNED_CATEGORIES = 5;
-
 type CategoryRow = Database['public']['Tables']['categories']['Row'];
 
 export type Category = {

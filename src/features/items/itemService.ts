@@ -22,6 +22,7 @@ export type SavedItem = {
   url: string;
   notes: string | null;
   isFavorite?: boolean;
+  isQuickAccess?: boolean;
   archivedAt?: string | null;
   createdAt: string;
   updatedAt: string;
@@ -35,9 +36,17 @@ export type SaveItemInput = {
   notes?: string | null;
   categoryIds: string[];
   tagIds?: string[];
+  isFavorite?: boolean;
+  isQuickAccess?: boolean;
 };
 
 export type UpdateItemInput = SaveItemInput;
+
+function singleCategoryIds(categoryIds: string[]): string[] {
+  const uniqueIds = [...new Set(categoryIds)];
+  if (uniqueIds.length > 1) throw new Error('Choose one main collection for each resource.');
+  return uniqueIds;
+}
 
 export class DuplicateUrlError extends Error {
   constructor() {
@@ -54,6 +63,7 @@ function mapItem(row: ItemRow): SavedItem {
     url: row.url,
     notes: row.notes,
     isFavorite: row.is_favorite,
+    isQuickAccess: row.is_quick_access,
     archivedAt: row.archived_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -148,20 +158,24 @@ export async function listItems(): Promise<SavedItemWithCategories[]> {
 }
 
 export async function saveItem(input: SaveItemInput): Promise<SavedItemWithCategories> {
+  const selectedCategoryIds = singleCategoryIds(input.categoryIds);
   const client = getSupabaseClient();
   const { data: userData, error: userError } = await client.auth.getUser();
   if (userError) throw new Error(userError.message);
   if (!userData.user) throw new Error('Sign in before saving a link.');
 
   const url = normalizeUrl(input.url);
-  const payload = {
+  const payload: Database['public']['Tables']['saved_items']['Insert'] = {
     owner_id: userData.user.id,
     title: titleFor(input.title, url),
     url,
     url_normalized: url,
     notes: notesFor(input.notes),
+    is_favorite: Boolean(input.isFavorite),
   };
+  if (input.isQuickAccess) payload.is_quick_access = true;
   let itemId: string;
+  let isDuplicate = false;
   const { data: inserted, error: insertError } = await client
     .from('saved_items')
     .insert(payload)
@@ -169,6 +183,7 @@ export async function saveItem(input: SaveItemInput): Promise<SavedItemWithCateg
     .single();
 
   if (insertError?.code === '23505') {
+    isDuplicate = true;
     const { data: existing, error } = await client
       .from('saved_items')
       .select('id')
@@ -182,7 +197,15 @@ export async function saveItem(input: SaveItemInput): Promise<SavedItemWithCateg
     itemId = inserted.id;
   }
 
-  const categoryIds = [...new Set(input.categoryIds)];
+  let categoryIds = selectedCategoryIds;
+  if (isDuplicate && categoryIds.length) {
+    const { data: existingMemberships, error } = await client
+      .from('item_categories')
+      .select('category_id')
+      .eq('saved_item_id', itemId);
+    if (error) throw new Error(error.message);
+    if (existingMemberships?.length) categoryIds = [];
+  }
   if (categoryIds.length) {
     const { error } = await client.from('item_categories').upsert(
       categoryIds.map((categoryId) => ({
@@ -206,6 +229,7 @@ export async function saveItem(input: SaveItemInput): Promise<SavedItemWithCateg
 }
 
 export async function updateItem(id: string, input: UpdateItemInput): Promise<SavedItemWithCategories> {
+  const selectedCategoryIds = singleCategoryIds(input.categoryIds);
   const client = getSupabaseClient();
   const { data: current, error: currentError } = await client
     .from('saved_items')
@@ -223,19 +247,22 @@ export async function updateItem(id: string, input: UpdateItemInput): Promise<Sa
   if (previousTagsError) throw new Error(previousTagsError.message);
 
   const url = normalizeUrl(input.url);
+  const updatePayload: Database['public']['Tables']['saved_items']['Update'] = {
+    title: titleFor(input.title, url),
+    url,
+    url_normalized: url,
+    notes: notesFor(input.notes),
+    updated_at: new Date().toISOString(),
+  };
+  if (input.isFavorite !== undefined) updatePayload.is_favorite = input.isFavorite;
+  if (input.isQuickAccess !== undefined) updatePayload.is_quick_access = input.isQuickAccess;
   const { error: updateError } = await client
     .from('saved_items')
-    .update({
-      title: titleFor(input.title, url),
-      url,
-      url_normalized: url,
-      notes: notesFor(input.notes),
-      updated_at: new Date().toISOString(),
-    })
+    .update(updatePayload)
     .eq('id', id);
   if (updateError) throwItemError(updateError);
 
-  const nextIds = new Set(input.categoryIds);
+  const nextIds = new Set(selectedCategoryIds);
   const previousIds = new Set(previous.map((membership) => membership.category_id));
   const removedIds = [...previousIds].filter((categoryId) => !nextIds.has(categoryId));
   const addedIds = [...nextIds].filter((categoryId) => !previousIds.has(categoryId));

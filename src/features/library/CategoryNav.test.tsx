@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CategoryNav } from './CategoryNav';
 
 const categories = [
@@ -18,7 +18,8 @@ function renderNav(overrides: Partial<Parameters<typeof CategoryNav>[0]> = {}) {
     archivedCount={0}
     destination="home"
     onSelect={vi.fn()}
-    onCreateCategory={vi.fn().mockResolvedValue(undefined)}
+    onToggleCategoryPin={vi.fn().mockResolvedValue(true)}
+    onRequestCreateCategory={vi.fn()}
     onCreateTag={vi.fn().mockResolvedValue({ id: 'tag', ownerId: 'owner', name: 'Tag', createdAt: '' })}
     onManage={vi.fn()}
     {...overrides}
@@ -26,34 +27,59 @@ function renderNav(overrides: Partial<Parameters<typeof CategoryNav>[0]> = {}) {
 }
 
 describe('CategoryNav pinned categories', () => {
+  beforeEach(() => window.localStorage.clear());
+
   it('shows pinned user and queue categories and hides unpinned categories', () => {
     renderNav();
 
     expect(screen.getByRole('heading', { name: 'Pinned' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Recipes/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /AI Skills/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open collection Recipes' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open collection AI Skills' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Watch Later/ })).not.toBeInTheDocument();
   });
 
   it('shows guidance when no categories are pinned', () => {
     renderNav({ categories: categories.map((category) => ({ ...category, isPinned: false })) });
 
-    expect(screen.getByText('Pin categories from Collections to keep them handy here.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Recipes/ })).not.toBeInTheDocument();
+    expect(screen.getByText('No pinned collections')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open collection Recipes' })).not.toBeInTheDocument();
   });
 
-  it('opens the full Collections page after creating a new unpinned category', async () => {
-    const onSelect = vi.fn();
-    const onCreateCategory = vi.fn().mockResolvedValue(undefined);
-    renderNav({ onSelect, onCreateCategory });
+  it('requests the new-collection dialog from the sidebar add button', () => {
+    const onRequestCreateCategory = vi.fn();
+    renderNav({ onRequestCreateCategory });
 
     fireEvent.click(screen.getByRole('button', { name: 'Add collection' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'New collection name' }), { target: { value: 'Cooking' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save collection' }));
+    expect(onRequestCreateCategory).toHaveBeenCalledOnce();
+  });
 
-    await waitFor(() => {
-      expect(onCreateCategory).toHaveBeenCalledWith('Cooking');
-      expect(onSelect).toHaveBeenCalledWith('collections');
-    });
+  it('collapses pinned collections and tags independently and remembers the state', () => {
+    const { unmount } = renderNav({ userId: 'owner' });
+    const pinnedToggle = screen.getByRole('button', { name: /Pinned/ });
+    const tagsToggle = document.querySelector('[aria-controls="sidebar-tags-list"]') as HTMLButtonElement;
+
+    fireEvent.click(pinnedToggle);
+    expect(pinnedToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(document.getElementById('pinned-collections-list')).toHaveAttribute('aria-hidden', 'true');
+    expect(tagsToggle).toHaveAttribute('aria-expanded', 'true');
+
+    fireEvent.click(tagsToggle);
+    expect(tagsToggle).toHaveAttribute('aria-expanded', 'false');
+    unmount();
+
+    renderNav({ userId: 'owner' });
+    expect(screen.getByRole('button', { name: /Pinned/ })).toHaveAttribute('aria-expanded', 'false');
+    expect(document.querySelector('[aria-controls="sidebar-tags-list"]')).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('reopens tags when Add tag is used while the section is collapsed', () => {
+    renderNav({ userId: 'owner' });
+    const tagsToggle = document.querySelector('[aria-controls="sidebar-tags-list"]') as HTMLButtonElement;
+
+    fireEvent.click(tagsToggle);
+    fireEvent.click(screen.getByRole('button', { name: 'Add tag' }));
+
+    expect(tagsToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('textbox', { name: 'New tag name' })).toBeInTheDocument();
   });
 });

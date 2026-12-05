@@ -7,7 +7,6 @@ import {
   deleteCategory,
   ensureDefaultCategories,
   listCategories,
-  MAX_PINNED_CATEGORIES,
   renameCategory,
   setCategoryPinned,
   type Category,
@@ -22,8 +21,10 @@ import {
   updateItem,
   type SavedItemWithCategories,
 } from '../items/itemService';
-import { createTag, listTags, type Tag } from '../tags/tagService';
+import { createTag, deleteTag, listTags, renameTag, type Tag } from '../tags/tagService';
 import { CategoryManager } from './CategoryManager';
+import { TagManager } from './TagManager';
+import { CategoryCreateDialog } from './CategoryCreateDialog';
 import { CategoryNav, type LibraryDestination } from './CategoryNav';
 import { ItemForm } from './ItemForm';
 import { filterItems, type QueueFilter } from './librarySelectors';
@@ -31,7 +32,7 @@ import { ItemList } from './ItemList';
 import { PixelMazeArt } from './PixelMazeArt';
 
 export function LibraryPage() {
-  const { signOut } = useAuth();
+  const { signOut, session } = useAuth();
   const { confirm, notify } = useRetroAlert();
   const { theme, toggleTheme } = useTheme();
   const [categories, setCategories] = useState<Category[]>([]);
@@ -43,10 +44,15 @@ export function LibraryPage() {
   const [editingItem, setEditingItem] = useState<SavedItemWithCategories | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [showManager, setShowManager] = useState(false);
+  const [showTagManager, setShowTagManager] = useState(false);
+  const [showCategoryCreator, setShowCategoryCreator] = useState(false);
+  const [tagCreateRequest, setTagCreateRequest] = useState(0);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
+  const requestCloseFormRef = useRef<() => void>(() => {});
+  const resourceAlertSequence = useRef(0);
   const searchModifier = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform) ? '⌘' : 'Ctrl';
 
   useEffect(() => {
@@ -107,7 +113,6 @@ export function LibraryPage() {
   const categoryId = destination.startsWith('category:') ? destination.slice('category:'.length) : null;
   const tagId = destination.startsWith('tag:') ? destination.slice('tag:'.length) : undefined;
   const selectedCategory = categories.find((category) => category.id === categoryId);
-  const pinnedCategoryCount = categories.filter((category) => category.isPinned).length;
   const selectedTag = tags.find((tag) => tag.id === tagId);
   const isQueue = selectedCategory?.purpose === 'watch_later' || selectedCategory?.purpose === 'read_later';
   const isHome = destination === 'home';
@@ -143,6 +148,7 @@ export function LibraryPage() {
     return counts;
   }, [categories, items]);
   const activeItems = useMemo(() => items.filter((item) => !item.archivedAt), [items]);
+  const quickAccessItems = useMemo(() => activeItems.filter((item) => item.isQuickAccess), [activeItems]);
   const visibleItems = useMemo(() => filterItems(items, categoryId, query, isQueue ? queueFilter : undefined, {
     archivedOnly: isArchive,
     favoritesOnly: destination === 'favorites',
@@ -151,18 +157,22 @@ export function LibraryPage() {
   const recentItems = useMemo(() => [...visibleItems].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [visibleItems]);
   const heading = isHome ? 'Home' : destination === 'all' ? 'All Resources' : destination === 'favorites' ? 'Favorites' : isArchive ? 'Archive' : isCollections ? 'Collections' : isTags ? 'Tags' : selectedCategory?.name ?? selectedTag?.name ?? 'Your library';
 
-  async function save(input: Parameters<typeof saveItem>[0]) {
+  async function save(input: Parameters<typeof saveItem>[0], options: { addAnother: boolean } = { addAnother: false }) {
+    const isUpdate = Boolean(editingItem);
     if (editingItem) await updateItem(editingItem.id, input);
     else await saveItem(input);
-    await refresh();
+    if (!isUpdate && input.categoryIds[0]) {
+      try { window.localStorage.setItem(`retrovault:${session?.user.id ?? 'guest'}:last-collection`, input.categoryIds[0]); } catch { /* The preference is optional. */ }
+    }
+    notify({ id: `resource-saved-${++resourceAlertSequence.current}`, variant: 'success', title: isUpdate ? 'RESOURCE UPDATED' : 'RESOURCE SAVED', message: isUpdate ? 'Your changes have been saved.' : 'Added to your private library.', autoDismissMs: 2200 });
+    try { await refresh(); }
+    catch { setError('The resource was saved, but the library could not refresh. Try reloading the page.'); }
+    if (options.addAnother) return;
     setShowForm(false);
     setEditingItem(null);
   }
 
   async function addCategory(name: string, isPinned = false) {
-    if (isPinned && pinnedCategoryCount >= MAX_PINNED_CATEGORIES) {
-      throw new Error('Unpin a collection before pinning another.');
-    }
     const category = await createCategory(name, isPinned);
     setCategories((current) => [...current, category].sort((a, b) => a.name.localeCompare(b.name)));
     return category;
@@ -179,14 +189,20 @@ export function LibraryPage() {
     await refresh();
   }
 
-  async function changeCategoryPin(id: string, isPinned: boolean) {
-    if (isPinned && pinnedCategoryCount >= MAX_PINNED_CATEGORIES) return;
+  async function changeTagName(id: string, name: string) {
+    await renameTag(id, name);
+    await refresh();
+  }
+
+  async function changeCategoryPin(id: string, isPinned: boolean): Promise<boolean> {
     try {
       const updated = await setCategoryPinned(id, isPinned);
       setCategories((current) => current.map((category) => category.id === id ? updated : category));
       setError('');
+      return true;
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not update the sidebar pin.');
+      return false;
     }
   }
 
@@ -199,7 +215,7 @@ export function LibraryPage() {
         <span><strong>{category.name}</strong><small>{categoryCounts.get(category.id) ?? 0} resources</small></span>
         <span className="collection-open-arrow" aria-hidden="true">→</span>
       </button>
-      <button className="collection-pin-button" aria-label={`${pinAction} ${category.name} ${pinLocation} sidebar`} aria-pressed={category.isPinned} disabled={!category.isPinned && pinnedCategoryCount >= MAX_PINNED_CATEGORIES} title={!category.isPinned && pinnedCategoryCount >= MAX_PINNED_CATEGORIES ? 'Unpin a collection before pinning another.' : undefined} onClick={() => void changeCategoryPin(category.id, !category.isPinned)} type="button">
+      <button className="collection-pin-button" aria-label={`${pinAction} ${category.name} ${pinLocation} sidebar`} aria-pressed={category.isPinned} onClick={() => void changeCategoryPin(category.id, !category.isPinned)} type="button">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 4h8l-1 5 3 3v2H6v-2l3-3zM12 14v6" /></svg>
       </button>
     </article>;
@@ -208,6 +224,12 @@ export function LibraryPage() {
   async function removeCategory(id: string) {
     await deleteCategory(id);
     if (destination === `category:${id}`) setDestination('all');
+    await refresh();
+  }
+
+  async function removeTag(id: string) {
+    await deleteTag(id);
+    if (destination === `tag:${id}`) setDestination('all');
     await refresh();
   }
 
@@ -275,7 +297,7 @@ export function LibraryPage() {
           <svg aria-hidden="true" viewBox="0 0 64 64"><path d="M7 18h19l6 6h25v29H7z" /><path d="M14 12h19l5 6h20v29" /></svg>
           <span className="brand-name">RetroVault</span><span className="brand-subtitle">YOUR PRIVATE LIBRARY</span>
         </a>
-        <CategoryNav categories={categories} tags={tags} categoryCounts={categoryCounts} tagCounts={tagCounts} favoriteCount={activeItems.filter((item) => item.isFavorite).length} archivedCount={items.length - activeItems.length} canPinNewCategory={pinnedCategoryCount < MAX_PINNED_CATEGORIES} destination={destination} onSelect={selectDestination} onToggleCategoryPin={changeCategoryPin} onCreateCategory={addCategory} onCreateTag={addTag} onManage={() => setShowManager(true)} />
+        <CategoryNav categories={categories} tags={tags} categoryCounts={categoryCounts} tagCounts={tagCounts} favoriteCount={activeItems.filter((item) => item.isFavorite).length} archivedCount={items.length - activeItems.length} userId={session?.user.id} destination={destination} tagCreateRequest={tagCreateRequest} onSelect={selectDestination} onToggleCategoryPin={changeCategoryPin} onRequestCreateCategory={() => setShowCategoryCreator(true)} onCreateTag={addTag} onManage={() => setShowManager(true)} />
         <div className="sidebar-footer"><span className="privacy-mark">Private library</span></div>
         <div className="sidebar-checkerboard" aria-hidden="true" />
       </aside>
@@ -296,7 +318,14 @@ export function LibraryPage() {
         </header>
 
         <div className="library-content" id="library-content" tabIndex={-1}>
-          <div className={`library-heading-row${isHome ? ' home-heading' : ''}`}><div><h1>{isHome ? 'Your library at a glance' : heading}</h1><p className="library-subtitle">{isHome ? 'Your saved links, queues, and collections in one place.' : isArchive ? 'Archived resources stay here until you restore them.' : isCollections ? 'Browse your collections and pick up where you left off.' : 'A place for the things you want to come back to.'}</p>{isCollections && pinnedCategoryCount >= MAX_PINNED_CATEGORIES ? <p className="pin-limit-hint">5 of 5 sidebar spots used. Unpin a collection to pin another.</p> : null}</div><div className="heading-art"><PixelMazeArt /></div></div>
+          <div className={`library-heading-row${isHome ? ' home-heading' : ''}${isCollections ? ' collections-heading' : ''}${isTags ? ' tags-heading' : ''}`}>
+            <div><h1>{isHome ? 'Your library at a glance' : heading}</h1><p className="library-subtitle">{isHome ? 'Your saved links, queues, and collections in one place.' : isArchive ? 'Archived resources stay here until you restore them.' : isCollections ? 'Browse your collections and pick up where you left off.' : 'A place for the things you want to come back to.'}</p></div>
+            <div className="page-heading-tools">
+              {isCollections ? <button className="primary-button heading-add-card" aria-label="Add collection" onClick={() => setShowCategoryCreator(true)} type="button"><span className="heading-add-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7.5h7l2 2H21v10H3z" /><path d="M12 12.5v5M9.5 15h5" /></svg></span><span className="heading-add-copy"><strong>Add collection</strong><small>Create a new category</small></span></button> : null}
+              {isTags ? <button className="primary-button heading-add-card" aria-label="Add tag" onClick={() => setTagCreateRequest((current) => current + 1)} type="button"><span className="heading-add-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m20 13-7 7L3 10V4h6z" /><circle cx="7.5" cy="7.5" r="1" /><path d="M15.5 5.5v5M13 8h5" /></svg></span><span className="heading-add-copy"><strong>Add tag</strong><small>Create a new tag</small></span></button> : null}
+              <div className="heading-art"><PixelMazeArt /></div>
+            </div>
+          </div>
           {error ? <div className="library-error" role="alert"><span>{error}</span><button onClick={() => setError('')} type="button" aria-label="Dismiss error"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></svg></button></div> : null}
 
           {isHome ? <>
@@ -307,13 +336,13 @@ export function LibraryPage() {
               <button className="summary-card summary-card-pink" onClick={() => selectDestination('favorites')} type="button"><svg className="summary-card-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 2.8 5.8 6.4.9-4.6 4.5 1.1 6.3-5.7-3-5.7 3 1.1-6.3-4.6-4.5 6.4-.9z" /></svg><span className="summary-card-copy"><span className="summary-value">{activeItems.filter((item) => item.isFavorite).length}</span><span className="summary-label">Favorites</span></span></button>
             </section>
             <div className="library-dashboard-grid home-dashboard-grid">
-              <section className="library-primary home-recent" aria-label="Recently added resources"><div className="results-heading"><h2>Recently added</h2><button className="text-link" onClick={() => selectDestination('all')} type="button">All resources</button></div>{query ? <p className="search-context">Search results in your recent resources</p> : null}{recentItems.length ? itemList(recentItems.slice(0, 5), 'home') : <div className="empty-library"><h2>{query ? 'No links found' : 'Your library is ready'}</h2><p>{query ? 'Try a different word or clear your search.' : 'Save a resource and choose a collection so it is easy to find later.'}</p>{!query ? <button className="primary-button" onClick={() => setShowForm(true)} type="button">Save your first link</button> : null}</div>}</section>
+        <section className="library-primary home-recent" aria-label="Recently added resources"><div className="results-heading"><h2>Recently added</h2><button className="text-link" onClick={() => selectDestination('all')} type="button">All resources</button></div>{query ? <p className="search-context">Search results in your recent resources</p> : null}{recentItems.length ? itemList(recentItems.slice(0, 5), 'home') : <div className="empty-library"><h2>{query ? 'No links found' : 'Your library is ready'}</h2><p>{query ? 'Try a different word or clear your search.' : 'Save a resource and choose a collection so it is easy to find later.'}</p>{!query ? <button className="primary-button" onClick={() => setShowForm(true)} type="button">Save your first link</button> : null}</div>}</section>
               <aside className="library-utility-rail" aria-label="Quick access">
-                <section className="rail-card home-queue-card"><h2>Quick access</h2>{(['watch_later', 'read_later'] as const).map((purpose) => { const category = categories.find((entry) => entry.purpose === purpose); return category ? <button className="rail-link" key={purpose} onClick={() => selectDestination(`category:${category.id}`)} type="button"><span>{category.name}</span><strong>{queueCounts[purpose]}</strong></button> : null; })}</section>
+                <section className="rail-card home-queue-card"><h2>Quick access</h2>{quickAccessItems.length ? <div className="home-resource-pins"><h3>Pinned links</h3>{quickAccessItems.map((item) => { let host = ''; try { host = new URL(item.url).hostname; } catch { /* Saved URLs are validated at write time. */ } return <a aria-label={item.title} className="rail-link pinned-resource-link" href={item.url} key={item.id} rel="noopener noreferrer" target="_blank"><span><span className="pinned-resource-title">{item.title}</span><small>{host}</small></span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M13 5h6v6m0-6L11 13" /><path d="M18 13v5H6V6h5" /></svg></a>; })}</div> : null}{(['watch_later', 'read_later'] as const).map((purpose) => { const category = categories.find((entry) => entry.purpose === purpose); return category ? <button className="rail-link" key={purpose} onClick={() => selectDestination(`category:${category.id}`)} type="button"><span>{category.name}</span><strong>{queueCounts[purpose]}</strong></button> : null; })}</section>
                 <section className="rail-card home-collections-card"><div className="rail-card-heading"><h2>Collections</h2><button onClick={() => selectDestination('collections')} type="button">Browse</button></div>{categories.filter((category) => category.purpose === null).slice(0, 6).map((category) => <button className="rail-link" key={category.id} onClick={() => selectDestination(`category:${category.id}`)} type="button"><span>{category.name}</span><strong>{categoryCounts.get(category.id) ?? 0}</strong></button>)}{!categories.some((category) => category.purpose === null) ? <p className="rail-empty">Create a collection while adding a resource.</p> : null}</section>
               </aside>
             </div>
-          </> : isCollections || isTags ? <section className="collection-overview" aria-label={isTags ? 'Your tags' : 'Your collections'}>{isCollections ? categories.map(collectionCard) : tags.map((tag, index) => <button className="collection-overview-card tag-overview-card" data-color-index={index % 5} key={tag.id} onClick={() => selectDestination(`tag:${tag.id}`)} type="button"><span className="collection-folder" aria-hidden="true">#</span><span><strong>{tag.name}</strong><small>{tagCounts.get(tag.id) ?? 0} resources</small></span><span aria-hidden="true">→</span></button>)}{isTags ? <p className="tag-overview-hint">Create tags in the sidebar or while saving a resource.</p> : <button className="collection-create-card" onClick={() => setShowManager(true)} type="button">+ Create or manage collections</button>}</section> : <section className="library-primary full-resource-list" aria-label={heading}>
+          </> : isCollections || isTags ? <section className="collection-overview" aria-label={isTags ? 'Your tags' : 'Your collections'}>{isCollections ? categories.map(collectionCard) : tags.map((tag, index) => <button className="collection-overview-card tag-overview-card" data-color-index={index % 5} key={tag.id} onClick={() => selectDestination(`tag:${tag.id}`)} type="button"><span className="collection-folder" aria-hidden="true">#</span><span><strong>{tag.name}</strong><small>{tagCounts.get(tag.id) ?? 0} resources</small></span><span aria-hidden="true">→</span></button>)}{isTags ? <><button className="collection-create-card" onClick={() => setShowTagManager(true)} type="button">Manage tags</button><p className="tag-overview-hint">Create tags with the button above, in the sidebar, or while saving a resource.</p></> : <button className="collection-create-card" onClick={() => setShowManager(true)} type="button">Manage collections</button>}</section> : <section className="library-primary full-resource-list" aria-label={heading}>
             <div className="results-heading"><h2>{isQueue ? queueFilter === 'active' ? 'Still to go' : 'Completed' : selectedTag ? `Tagged ${selectedTag.name}` : isArchive ? 'Archived resources' : heading}</h2><span className="item-count">{visibleItems.length} {visibleItems.length === 1 ? 'item' : 'items'}</span></div>
             {isQueue ? <div className="queue-filters" role="group" aria-label={(selectedCategory?.name ?? 'Queue') + ' items'}><button aria-pressed={queueFilter === 'active'} onClick={() => setQueueFilter('active')} type="button">To {selectedCategory?.purpose === 'watch_later' ? 'watch' : 'read'}</button><button aria-pressed={queueFilter === 'completed'} onClick={() => setQueueFilter('completed')} type="button">{selectedCategory?.purpose === 'watch_later' ? 'Watched' : 'Read'}</button></div> : null}
             {visibleItems.length ? itemList(visibleItems) : <div className="empty-library"><h2>{query ? 'No resources found' : isArchive ? 'Nothing archived' : selectedCategory || selectedTag ? 'Nothing here yet' : 'No resources yet'}</h2><p>{query ? 'Try a different word or clear your search.' : isArchive ? 'Resources you archive will be available here to restore.' : 'Save a resource and choose a collection or tag so it is easy to find later.'}</p>{!query && !isArchive ? <button className="primary-button" onClick={() => setShowForm(true)} type="button">Add a resource</button> : null}</div>}
@@ -321,8 +350,10 @@ export function LibraryPage() {
         </div>
       </section>
 
-      {showForm ? <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeForm(); }}><div className="modal-card" role="dialog" aria-modal="true" aria-labelledby="item-form-title"><ItemForm categories={categories} canPinNewCategory={pinnedCategoryCount < MAX_PINNED_CATEGORIES} tags={tags} initialItem={editingItem ?? undefined} onSave={save} onCreateCategory={addCategory} onCreateTag={addTag} onCancel={closeForm} /></div></div> : null}
+      {showForm ? <div className="modal-backdrop resource-editor-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) requestCloseFormRef.current(); }}><div className="modal-card resource-editor-modal-card" role="dialog" aria-modal="true" aria-labelledby="item-form-title"><ItemForm key={editingItem?.id ?? 'new-resource'} categories={categories} categoryCounts={categoryCounts} tags={tags} items={items} ownerId={session?.user.id} explicitCategoryId={editingItem ? null : categoryId} requestCloseRef={requestCloseFormRef} initialItem={editingItem ?? undefined} onSave={save} onCreateCategory={addCategory} onCreateTag={addTag} onEditDuplicate={(item) => { setEditingItem(item); setShowForm(true); }} onViewDuplicate={(item) => { setDestination(item.categories[0] ? `category:${item.categories[0].categoryId}` : 'all'); setShowForm(false); setEditingItem(null); }} onCancel={closeForm} /></div></div> : null}
+      {showCategoryCreator ? <CategoryCreateDialog onCreate={addCategory} onCreated={() => selectDestination('collections')} onClose={() => setShowCategoryCreator(false)} /> : null}
       {showManager ? <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowManager(false); }}><div className="modal-card" role="dialog" aria-modal="true" aria-label="Manage collections"><CategoryManager categories={categories} onRename={changeCategoryName} onDelete={removeCategory} onClose={() => setShowManager(false)} /></div></div> : null}
+      {showTagManager ? <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowTagManager(false); }}><div className="modal-card" role="dialog" aria-modal="true" aria-label="Manage tags"><TagManager tags={tags} onRename={changeTagName} onDelete={removeTag} onClose={() => setShowTagManager(false)} /></div></div> : null}
     </main>
   );
 }
