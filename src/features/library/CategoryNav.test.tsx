@@ -58,7 +58,7 @@ describe('CategoryNav pinned categories', () => {
 
   it('collapses pinned collections and tags independently and remembers the state', () => {
     const { unmount } = renderNav({ userId: 'owner' });
-    const pinnedToggle = screen.getByRole('button', { name: /Pinned/ });
+    const pinnedToggle = document.querySelector('[aria-controls="pinned-collections-list"]') as HTMLButtonElement;
     const tagsToggle = document.querySelector('[aria-controls="sidebar-tags-list"]') as HTMLButtonElement;
 
     fireEvent.click(pinnedToggle);
@@ -71,7 +71,7 @@ describe('CategoryNav pinned categories', () => {
     unmount();
 
     renderNav({ userId: 'owner' });
-    expect(screen.getByRole('button', { name: /Pinned/ })).toHaveAttribute('aria-expanded', 'false');
+    expect(document.querySelector('[aria-controls="pinned-collections-list"]')).toHaveAttribute('aria-expanded', 'false');
     expect(document.querySelector('[aria-controls="sidebar-tags-list"]')).toHaveAttribute('aria-expanded', 'false');
   });
 
@@ -82,5 +82,39 @@ describe('CategoryNav pinned categories', () => {
 
     expect(onRequestCreateTag).toHaveBeenCalledOnce();
     expect(screen.queryByRole('textbox', { name: 'New tag name' })).not.toBeInTheDocument();
+  });
+
+  it('uses concise utility labels and keeps their navigation behavior', () => {
+    const onManage = vi.fn();
+    const onBackup = vi.fn();
+    const onDuplicates = vi.fn();
+    renderNav({ destination: 'duplicates', duplicateGroupCount: 3, onManage, onBackup, onDuplicates });
+
+    expect(screen.getByRole('heading', { name: 'Utilities' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Manage library' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Backup & Restore' }));
+    const duplicates = screen.getByRole('button', { name: 'Duplicates' });
+    expect(duplicates).toHaveAttribute('aria-current', 'page');
+    expect(duplicates).toHaveAttribute('aria-description', '3 possible duplicate groups');
+    expect(duplicates).toHaveTextContent('3');
+    fireEvent.click(duplicates);
+
+    expect(onManage).toHaveBeenCalledOnce();
+    expect(onBackup).toHaveBeenCalledOnce();
+    expect(onDuplicates).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('button', { name: /Manage collections & tags/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Duplicate review/ })).not.toBeInTheDocument();
+  });
+
+  it('gives primary, pinned, and utility links the same three navigation slots', () => {
+    renderNav({ duplicateGroupCount: 2 });
+
+    const items = document.querySelectorAll('.sidebar-nav-item');
+    expect(items.length).toBeGreaterThan(0);
+    for (const item of items) {
+      expect(item.children[0]).toHaveClass('sidebar-nav-icon-container');
+      expect(item.children[1]).toHaveClass('sidebar-nav-label');
+      expect(item.children[2]).toHaveClass('sidebar-nav-trailing');
+    }
   });
 });

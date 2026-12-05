@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Category } from '../categories/categoryService';
 import type { Tag } from '../tags/tagService';
+import { SidebarNavItem } from './SidebarNavItem';
 
 export type LibraryDestination = 'home' | 'all' | 'collections' | 'tags' | 'favorites' | 'archive' | 'backup' | 'duplicates' | `category:${string}` | `tag:${string}`;
 
@@ -42,15 +43,13 @@ function readCollapsedPreference(key: string) {
 
 function useCollapsedPreference(userId: string | undefined, section: 'pinned' | 'tags') {
   const key = `retrovault-sidebar-${userId ?? 'guest'}-${section}-collapsed`;
-  const [collapsed, setCollapsed] = useState(() => readCollapsedPreference(key));
-  useEffect(() => { setCollapsed(readCollapsedPreference(key)); }, [key]);
+  const [preference, setPreference] = useState(() => ({ key, collapsed: readCollapsedPreference(key) }));
+  const collapsed = preference.key === key ? preference.collapsed : readCollapsedPreference(key);
   const toggle = useCallback(() => {
-    setCollapsed((current) => {
-      const next = !current;
-      try { window.localStorage.setItem(key, String(next)); } catch { /* Keep this preference in memory when storage is unavailable. */ }
-      return next;
-    });
-  }, [key]);
+    const next = !collapsed;
+    setPreference({ key, collapsed: next });
+    try { window.localStorage.setItem(key, String(next)); } catch { /* Keep this preference in memory when storage is unavailable. */ }
+  }, [collapsed, key]);
   return [collapsed, toggle] as const;
 }
 
@@ -79,7 +78,7 @@ function useScrollEdges(itemCount: number) {
     return () => { resizeObserver?.disconnect(); mutationObserver?.disconnect(); };
   }, [itemCount, update]);
 
-  return { listRef, edges, update };
+  return [listRef, edges, update] as const;
 }
 
 function revealDestination(list: HTMLDivElement | null, destination: string) {
@@ -97,14 +96,14 @@ export function CategoryNav({ categories, tags, categoryCounts, tagCounts, resou
   const addTagRef = useRef<HTMLButtonElement>(null);
   const [pinnedCollapsed, togglePinnedCollapsed] = useCollapsedPreference(userId, 'pinned');
   const [tagsCollapsed, toggleTagsCollapsed] = useCollapsedPreference(userId, 'tags');
-  const pinnedList = useScrollEdges(categories.filter((category) => category.isPinned).length);
+  const [pinnedListRef, pinnedListEdges, updatePinnedList] = useScrollEdges(categories.filter((category) => category.isPinned).length);
   const pinnedTags = tags.filter((tag) => tag.isPinned);
-  const tagList = useScrollEdges(pinnedTags.length);
+  const [tagListRef, tagListEdges, updateTagList] = useScrollEdges(pinnedTags.length);
   const pinnedCount = categories.filter((category) => category.isPinned).length;
   useEffect(() => {
-    if (destination.startsWith('category:') && !pinnedCollapsed) revealDestination(pinnedList.listRef.current, destination);
-    if (destination.startsWith('tag:') && !tagsCollapsed) revealDestination(tagList.listRef.current, destination);
-  }, [destination, pinnedCollapsed, tagsCollapsed, pinnedCount, pinnedTags.length, pinnedList.listRef, tagList.listRef]);
+    if (destination.startsWith('category:') && !pinnedCollapsed) revealDestination(pinnedListRef.current, destination);
+    if (destination.startsWith('tag:') && !tagsCollapsed) revealDestination(tagListRef.current, destination);
+  }, [destination, pinnedCollapsed, tagsCollapsed, pinnedCount, pinnedTags.length, pinnedListRef, tagListRef]);
 
   return (
     <nav className="category-nav" aria-label="Your library">
@@ -116,9 +115,22 @@ export function CategoryNav({ categories, tags, categoryCounts, tagCounts, resou
               : item.destination === 'tags' ? tagTotalCount
                 : item.destination === 'favorites' ? favoriteCount
                   : archivedCount;
-          return <button className={`category-link${destination === item.destination ? ' is-selected' : ''}`} aria-current={destination === item.destination ? 'page' : undefined} key={item.destination} onClick={() => onSelect(item.destination)} type="button">
-            <svg className="category-nav-icon" aria-hidden="true" viewBox="0 0 24 24">{item.icon}</svg><span>{item.label}</span>{count !== undefined ? <span className="category-count">{count}</span> : null}
-          </button>;
+          const countDescription = count === undefined ? undefined
+            : item.destination === 'all' ? `${count} saved resources`
+            : item.destination === 'collections' ? `${count} collections`
+              : item.destination === 'tags' ? `${count} tags`
+                : item.destination === 'favorites' ? `${count} favorite resources`
+                  : `${count} archived resources`;
+          return <SidebarNavItem
+            key={item.destination}
+            label={item.label}
+            icon={<svg className="category-nav-icon" viewBox="0 0 24 24">{item.icon}</svg>}
+            count={count}
+            description={countDescription}
+            selected={destination === item.destination}
+            current={destination === item.destination}
+            onClick={() => onSelect(item.destination)}
+          />;
         })}
       </div>
 
@@ -131,13 +143,24 @@ export function CategoryNav({ categories, tags, categoryCounts, tagCounts, resou
         </div>
         <div className={`sidebar-section-content${pinnedCollapsed ? ' is-collapsed' : ''}${pinnedCount > 1 ? ' has-list-items' : ''}`}>
           <div className="sidebar-section-inner">
-            <div className="sidebar-scroll-region" data-overflow-top={pinnedList.edges.top} data-overflow-bottom={pinnedList.edges.bottom}>
-              <div className="sidebar-scroll-list" id="pinned-collections-list" ref={pinnedList.listRef} onScroll={pinnedList.update} role="region" aria-label="Pinned collections" tabIndex={pinnedList.edges.top || pinnedList.edges.bottom ? 0 : undefined} aria-hidden={pinnedCollapsed} inert={pinnedCollapsed}>
+            <div className="sidebar-scroll-region" data-overflow-top={pinnedListEdges.top} data-overflow-bottom={pinnedListEdges.bottom}>
+              <div className="sidebar-scroll-list" id="pinned-collections-list" ref={pinnedListRef} onScroll={updatePinnedList} role="region" aria-label="Pinned collections" tabIndex={pinnedListEdges.top || pinnedListEdges.bottom ? 0 : undefined} aria-hidden={pinnedCollapsed} inert={pinnedCollapsed}>
                 <div className="sidebar-list-content">
                   {categories.filter((category) => category.isPinned).map((category, index) => <div className="pinned-category-row" key={category.id}>
-                    <button className={`category-link${destination === `category:${category.id}` ? ' is-selected' : ''}`} aria-label={`Open collection ${category.name}`} title={category.name} aria-current={destination === `category:${category.id}` ? 'page' : undefined} data-color-index={index % 5} data-purpose={category.purpose} data-destination={`category:${category.id}`} onClick={() => onSelect(`category:${category.id}`)} type="button">
-                      <svg className="category-folder" aria-hidden="true" viewBox="0 0 24 24"><path d="M2.5 6.5h7l2 2H21v10.8H2.5z" /></svg><span className="category-name">{category.name}</span><span className="category-count">{categoryCounts.get(category.id) ?? 0}</span>
-                    </button>
+                    <SidebarNavItem
+                      className="pinned-category-link"
+                      label={category.name}
+                      ariaLabel={`Open collection ${category.name}`}
+                      description={`${categoryCounts.get(category.id) ?? 0} resources`}
+                      icon={<svg className="category-folder" viewBox="0 0 24 24"><path d="M2.5 6.5h7l2 2H21v10.8H2.5z" /></svg>}
+                      count={categoryCounts.get(category.id) ?? 0}
+                      selected={destination === `category:${category.id}`}
+                      current={destination === `category:${category.id}`}
+                      colorIndex={index % 5}
+                      purpose={category.purpose}
+                      destination={`category:${category.id}`}
+                      onClick={() => onSelect(`category:${category.id}`)}
+                    />
                     <button className="pinned-category-unpin" aria-label={`Unpin ${category.name} in sidebar`} data-tooltip={`Unpin ${category.name}`} onClick={async () => { if (await onToggleCategoryPin?.(category.id, false)) addCollectionRef.current?.focus(); }} type="button">
                       <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 3h8l-1 6 3 3v2H6v-2l3-3zM12 14v6" /><path d="m5 5 14 14" /></svg>
                     </button>
@@ -159,11 +182,23 @@ export function CategoryNav({ categories, tags, categoryCounts, tagCounts, resou
         </div>
         <div className={`sidebar-section-content${tagsCollapsed ? ' is-collapsed' : ''}${pinnedTags.length > 1 ? ' has-list-items' : ''}`}>
           <div className="sidebar-section-inner">
-            <div className="sidebar-scroll-region" data-overflow-top={tagList.edges.top} data-overflow-bottom={tagList.edges.bottom}>
-              <div className="sidebar-scroll-list" id="sidebar-tags-list" ref={tagList.listRef} onScroll={tagList.update} role="region" aria-label="Tags list" tabIndex={tagList.edges.top || tagList.edges.bottom ? 0 : undefined} aria-hidden={tagsCollapsed} inert={tagsCollapsed}>
+            <div className="sidebar-scroll-region" data-overflow-top={tagListEdges.top} data-overflow-bottom={tagListEdges.bottom}>
+              <div className="sidebar-scroll-list" id="sidebar-tags-list" ref={tagListRef} onScroll={updateTagList} role="region" aria-label="Tags list" tabIndex={tagListEdges.top || tagListEdges.bottom ? 0 : undefined} aria-hidden={tagsCollapsed} inert={tagsCollapsed}>
                 <div className="sidebar-list-content tag-list">
                   {pinnedTags.map((tag, index) => <div className="pinned-category-row" key={tag.id}>
-                    <button className={`category-link${destination === `tag:${tag.id}` ? ' is-selected' : ''}`} title={tag.name} aria-label={`Open tag ${tag.name}`} aria-current={destination === `tag:${tag.id}` ? 'page' : undefined} data-color-index={index % 5} data-destination={`tag:${tag.id}`} onClick={() => onSelect(`tag:${tag.id}`)} type="button"><svg className="category-nav-icon tag-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m20 13-7 7L3 10V4h6z" /><circle cx="7.5" cy="7.5" r="1" /></svg><span className="category-name">{tag.name}</span><span className="category-count">{tagCounts.get(tag.id) ?? 0}</span></button>
+                    <SidebarNavItem
+                      className="pinned-tag-link"
+                      label={tag.name}
+                      ariaLabel={`Open tag ${tag.name}`}
+                      description={`${tagCounts.get(tag.id) ?? 0} resources`}
+                      icon={<svg className="category-nav-icon tag-icon" viewBox="0 0 24 24"><path d="m20 13-7 7L3 10V4h6z" /><circle cx="7.5" cy="7.5" r="1" /></svg>}
+                      count={tagCounts.get(tag.id) ?? 0}
+                      selected={destination === `tag:${tag.id}`}
+                      current={destination === `tag:${tag.id}`}
+                      colorIndex={index % 5}
+                      destination={`tag:${tag.id}`}
+                      onClick={() => onSelect(`tag:${tag.id}`)}
+                    />
                     <button className="pinned-category-unpin" aria-label={`Unpin ${tag.name} from sidebar`} data-tooltip={`Unpin ${tag.name}`} onClick={async () => { if (await onToggleTagPin?.(tag.id, false)) addTagRef.current?.focus(); }} type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 3h8l-1 6 3 3v2H6v-2l3-3zM12 14v6" /><path d="m4 4 16 16" /></svg></button>
                   </div>)}
                   {!pinnedTags.length ? <p className="category-empty-hint">No pinned tags</p> : null}
@@ -174,11 +209,12 @@ export function CategoryNav({ categories, tags, categoryCounts, tagCounts, resou
         </div>
       </section>
 
-      <div className="sidebar-tools-links">
-        <button className="category-manage-link library-manager-link" onClick={onManage} type="button"><svg className="category-nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2.5 8h7l1.5 2H14v9H2.5z" /><path d="m17.5 3 4 4-4 4-4-4z" /><circle cx="17.5" cy="7" r=".6" /></svg><span>Manage collections &amp; tags</span></button>
-        <button className={`category-manage-link${destination === 'backup' ? ' is-selected' : ''}`} aria-current={destination === 'backup' ? 'page' : undefined} onClick={() => onBackup?.()} type="button"><svg className="category-nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h12l3 3v13H4V4z" /><path d="M8 4v6h8V4M8 20v-6h8v6" /></svg><span>Backup &amp; Restore</span></button>
-        <button className={`category-manage-link duplicate-review-link${destination === 'duplicates' ? ' is-selected' : ''}`} aria-current={destination === 'duplicates' ? 'page' : undefined} onClick={() => onDuplicates?.()} type="button"><svg className="category-nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5h12v15H8z" /><path d="M4 16V3h12" /><path d="M11 10h6M11 14h6" /></svg><span>Duplicate review</span><span className="category-count" aria-label={`${duplicateGroupCount} possible duplicate groups`}>{duplicateGroupCount}</span></button>
-      </div>
+      <section className="sidebar-tools-links" aria-labelledby="sidebar-tools-heading">
+        <h2 className="sidebar-tools-heading" id="sidebar-tools-heading">Utilities</h2>
+        <SidebarNavItem className="utility-nav-item" label="Manage library" icon={<svg className="category-nav-icon" viewBox="0 0 24 24"><path d="M3 8h6.5l2 2H21v9H3z" /><path d="M5 5h6.5l2 2H19" /></svg>} onClick={onManage} />
+        <SidebarNavItem className="utility-nav-item" label="Backup & Restore" icon={<svg className="category-nav-icon" viewBox="0 0 24 24"><path d="M5 4h12l3 3v13H4V4z" /><path d="M8 4v6h8V4M8 20v-6h8v6" /></svg>} selected={destination === 'backup'} current={destination === 'backup'} onClick={() => onBackup?.()} />
+        <SidebarNavItem className="utility-nav-item" label="Duplicates" icon={<svg className="category-nav-icon" viewBox="0 0 24 24"><path d="M8 5h12v15H8z" /><path d="M4 16V3h12" /><path d="M11 10h6M11 14h6" /></svg>} count={duplicateGroupCount} description={`${duplicateGroupCount} possible duplicate groups`} selected={destination === 'duplicates'} current={destination === 'duplicates'} onClick={() => onDuplicates?.()} />
+      </section>
     </nav>
   );
 
