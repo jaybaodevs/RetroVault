@@ -28,9 +28,10 @@ import { CategoryCreateDialog } from './CategoryCreateDialog';
 import { TagCreateDialog } from './TagCreateDialog';
 import { CategoryNav, type LibraryDestination } from './CategoryNav';
 import { ItemForm } from './ItemForm';
-import { filterItems, type QueueFilter } from './librarySelectors';
+import { filterItems, sortItems, type QueueFilter, type ResourceSort } from './librarySelectors';
 import { ItemList } from './ItemList';
 import { PixelMazeArt } from './PixelMazeArt';
+import { ResourceBrowseControls } from './ResourceBrowseControls';
 
 export function LibraryPage() {
   const { signOut, session } = useAuth();
@@ -42,6 +43,10 @@ export function LibraryPage() {
   const [destination, setDestination] = useState<LibraryDestination>('home');
   const [query, setQuery] = useState('');
   const [queueFilter, setQueueFilter] = useState<QueueFilter>('active');
+  const [resourceSort, setResourceSort] = useState<ResourceSort>('newest');
+  const [resourceCollectionFilter, setResourceCollectionFilter] = useState('all');
+  const [resourceTagFilter, setResourceTagFilter] = useState('all');
+  const [resourceFavoritesOnly, setResourceFavoritesOnly] = useState(false);
   const [editingItem, setEditingItem] = useState<SavedItemWithCategories | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [showManager, setShowManager] = useState(false);
@@ -55,6 +60,14 @@ export function LibraryPage() {
   const requestCloseFormRef = useRef<() => void>(() => {});
   const resourceAlertSequence = useRef(0);
   const searchModifier = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform) ? '⌘' : 'Ctrl';
+
+  useEffect(() => {
+    if (destination === 'all') return;
+    setResourceSort('newest');
+    setResourceCollectionFilter('all');
+    setResourceTagFilter('all');
+    setResourceFavoritesOnly(false);
+  }, [destination]);
 
   useEffect(() => {
     function focusSearch(event: KeyboardEvent) {
@@ -117,6 +130,7 @@ export function LibraryPage() {
   const selectedTag = tags.find((tag) => tag.id === tagId);
   const isQueue = selectedCategory?.purpose === 'watch_later' || selectedCategory?.purpose === 'read_later';
   const isHome = destination === 'home';
+  const isAllResources = destination === 'all';
   const isArchive = destination === 'archive';
   const isCollections = destination === 'collections';
   const isTags = destination === 'tags';
@@ -150,11 +164,20 @@ export function LibraryPage() {
   }, [categories, items]);
   const activeItems = useMemo(() => items.filter((item) => !item.archivedAt), [items]);
   const quickAccessItems = useMemo(() => activeItems.filter((item) => item.isQuickAccess), [activeItems]);
-  const visibleItems = useMemo(() => filterItems(items, categoryId, query, isQueue ? queueFilter : undefined, {
-    archivedOnly: isArchive,
-    favoritesOnly: destination === 'favorites',
-    tagId,
-  }), [categoryId, destination, isArchive, isQueue, items, query, queueFilter, tagId]);
+  const effectiveResourceCollectionFilter = resourceCollectionFilter !== 'all' && resourceCollectionFilter !== 'none' && !categories.some((category) => category.id === resourceCollectionFilter) ? 'all' : resourceCollectionFilter;
+  const effectiveResourceTagFilter = resourceTagFilter !== 'all' && !tags.some((tag) => tag.id === resourceTagFilter) ? 'all' : resourceTagFilter;
+  const hasResourceBrowseFilters = isAllResources && (effectiveResourceCollectionFilter !== 'all' || effectiveResourceTagFilter !== 'all' || resourceFavoritesOnly);
+  const collectionFilterId = isAllResources && effectiveResourceCollectionFilter !== 'all' && effectiveResourceCollectionFilter !== 'none' ? effectiveResourceCollectionFilter : categoryId;
+  const tagFilterId = isAllResources ? effectiveResourceTagFilter === 'all' ? undefined : effectiveResourceTagFilter : tagId;
+  const visibleItems = useMemo(() => {
+    const filtered = filterItems(items, collectionFilterId, query, isQueue ? queueFilter : undefined, {
+      archivedOnly: isArchive,
+      favoritesOnly: destination === 'favorites' || (isAllResources && resourceFavoritesOnly),
+      noCollectionOnly: isAllResources && effectiveResourceCollectionFilter === 'none',
+      tagId: tagFilterId,
+    });
+    return isAllResources ? sortItems(filtered, resourceSort) : filtered;
+  }, [collectionFilterId, destination, effectiveResourceCollectionFilter, isAllResources, isArchive, isQueue, items, query, queueFilter, resourceFavoritesOnly, resourceSort, tagFilterId]);
   const recentItems = useMemo(() => [...visibleItems].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [visibleItems]);
   const heading = isHome ? 'Home' : destination === 'all' ? 'All Resources' : destination === 'favorites' ? 'Favorites' : isArchive ? 'Archive' : isCollections ? 'Collections' : isTags ? 'Tags' : selectedCategory?.name ?? selectedTag?.name ?? 'Your library';
 
@@ -282,6 +305,12 @@ export function LibraryPage() {
     setMobileNavOpen(false);
   }
 
+  function clearResourceBrowseFilters() {
+    setResourceCollectionFilter('all');
+    setResourceTagFilter('all');
+    setResourceFavoritesOnly(false);
+  }
+
   async function toggleCompletion(item: SavedItemWithCategories) {
     if (!categoryId) return;
     const membership = item.categories.find((category) => category.categoryId === categoryId);
@@ -371,9 +400,10 @@ export function LibraryPage() {
               </aside>
             </div>
           </> : isCollections || isTags ? <section className="collection-overview" aria-label={isTags ? 'Your tags' : 'Your collections'}>{isCollections ? categories.map(collectionCard) : tags.map(tagCard)}{isTags ? <button className="collection-create-card" onClick={() => setShowTagManager(true)} type="button">Manage tags</button> : <button className="collection-create-card" onClick={() => setShowManager(true)} type="button">Manage collections</button>}</section> : <section className="library-primary full-resource-list" aria-label={heading}>
+            {isAllResources ? <ResourceBrowseControls categories={categories} tags={tags} sort={resourceSort} collectionId={effectiveResourceCollectionFilter} tagId={effectiveResourceTagFilter} favoritesOnly={resourceFavoritesOnly} onSortChange={setResourceSort} onCollectionChange={setResourceCollectionFilter} onTagChange={setResourceTagFilter} onFavoritesChange={setResourceFavoritesOnly} onClearFilters={clearResourceBrowseFilters} /> : null}
             <div className="results-heading"><h2>{isQueue ? queueFilter === 'active' ? 'Still to go' : 'Completed' : selectedTag ? `Tagged ${selectedTag.name}` : isArchive ? 'Archived resources' : heading}</h2><span className="item-count">{visibleItems.length} {visibleItems.length === 1 ? 'item' : 'items'}</span></div>
             {isQueue ? <div className="queue-filters" role="group" aria-label={(selectedCategory?.name ?? 'Queue') + ' items'}><button aria-pressed={queueFilter === 'active'} onClick={() => setQueueFilter('active')} type="button">To {selectedCategory?.purpose === 'watch_later' ? 'watch' : 'read'}</button><button aria-pressed={queueFilter === 'completed'} onClick={() => setQueueFilter('completed')} type="button">{selectedCategory?.purpose === 'watch_later' ? 'Watched' : 'Read'}</button></div> : null}
-            {visibleItems.length ? itemList(visibleItems) : <div className="empty-library"><h2>{query ? 'No resources found' : isArchive ? 'Nothing archived' : selectedCategory || selectedTag ? 'Nothing here yet' : 'No resources yet'}</h2><p>{query ? 'Try a different word or clear your search.' : isArchive ? 'Resources you archive will be available here to restore.' : 'Save a resource and choose a collection or tag so it is easy to find later.'}</p>{!query && !isArchive && destination !== 'favorites' ? <button className="primary-button" onClick={() => setShowForm(true)} type="button">Add a resource</button> : null}</div>}
+            {visibleItems.length ? itemList(visibleItems) : isAllResources && activeItems.length > 0 && hasResourceBrowseFilters ? <div className="empty-library filtered-empty-library"><h2>No matching resources</h2><p>Try changing your search or filters.</p><button className="primary-button" onClick={clearResourceBrowseFilters} type="button">Clear filters</button></div> : <div className="empty-library"><h2>{query ? 'No resources found' : isArchive ? 'Nothing archived' : selectedCategory || selectedTag ? 'Nothing here yet' : 'No resources yet'}</h2><p>{query ? 'Try a different word or clear your search.' : isArchive ? 'Resources you archive will be available here to restore.' : 'Save a resource and choose a collection or tag so it is easy to find later.'}</p>{!query && !isArchive && destination !== 'favorites' ? <button className="primary-button" onClick={() => setShowForm(true)} type="button">Add a resource</button> : null}</div>}
           </section>}
         </div>
       </section>
